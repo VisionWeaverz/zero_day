@@ -1,14 +1,18 @@
+import { HeroBand } from "@/components/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { LineChart } from "@/components/Charts";
+import { AnalystDetails } from "@/components/AnalystDetails";
+import { C, LineChart } from "@/components/Charts";
 import { DataTable } from "@/components/DataTable";
+import { InfoTip } from "@/components/InfoTip";
 import { PersonCell } from "@/components/PersonCell";
 import { RiskMeter } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
 import { containEmployee, getEmployee, releaseEmployee, type Alert, type EmployeeDetail } from "@/lib/api";
+import { eventLabel, plainTitle, SEVERITY_HELP } from "@/lib/labels";
 
 /** Data-at-risk meter: 30-day count of records opened with no work link. 1,000+ fills the bar. */
 const AT_RISK_FULL = 1000;
@@ -22,52 +26,82 @@ export function EmployeeDetailPage() {
   const release = useMutation({ mutationFn: () => releaseEmployee(userId), onSuccess: () => qc.invalidateQueries() });
 
   if (q.isLoading) return <p className="muted">Loading…</p>;
-  if (!q.data) return <p className="text-rose-300">Employee not found.</p>;
+  if (!q.data) return <p className="text-[var(--critical)]">Staff member not found.</p>;
   const d = q.data;
   const risk = d.data_at_risk;
+  const atRisk = risk.records_at_risk ?? 0;
 
   return (
-    <div className="space-y-5">
-      <Link to="/employees" className="muted text-sm">← Employees</Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="text-lg">
+    <div className="space-y-6">
+      <HeroBand>
+      <Link to="/employees" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
+        ← All staff
+      </Link>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="text-2xl [&_.text-sm]:text-base">
           <PersonCell p={d.employee} />
-          <div className="muted mt-1 text-xs">
-            Usual device <span className="mono">{d.employee.usual_device}</span> · home city {d.employee.home_city}
+          <div className="muted mt-1 text-sm">
+            Usually works from <span className="mono">{d.employee.usual_device}</span> in {d.employee.home_city}
           </div>
         </div>
         {d.containment ? (
           <button className="btn" onClick={() => release.mutate()}>
-            <ShieldCheck className="h-4 w-4 text-[var(--ok)]" /> Contained: release
+            <ShieldCheck className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" /> Account locked · unlock
           </button>
         ) : (
           <button className="btn btn-danger" onClick={() => contain.mutate()}>
-            <ShieldOff className="h-4 w-4" /> Contain account
+            <ShieldOff className="h-4 w-4" aria-hidden="true" /> Lock this account
           </button>
+        )}
+      </div>
+      </HeroBand>
+
+      <div role="note" className={`takeaway relative !-mt-12 ${d.max_severity === "critical" ? "takeaway-bad" : !d.max_severity ? "takeaway-good" : ""}`}>
+        {d.max_severity ? (
+          <>
+            <strong>{SEVERITY_HELP[d.max_severity]}</strong> {d.alerts.length} {d.alerts.length === 1 ? "alert" : "alerts"} in 30 days;{" "}
+            {atRisk.toLocaleString()} customer records opened without a work reason.
+          </>
+        ) : (
+          <>No alerts. This person's activity looks like normal work.</>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Worst alert" value={<SeverityBadge severity={d.max_severity} />} />
-        <StatTile label="Records at risk (30d)" value={(risk.records_at_risk ?? 0).toLocaleString()} hint={`of ${(risk.records_total ?? 0).toLocaleString()} opened`} />
-        <StatTile label="Sent outside (30d)" value={`${risk.mb_sent_out ?? 0} MB`} />
-        <StatTile label="Canary hits" value={risk.canary_hits ?? 0} tone={risk.canary_hits ? "var(--critical)" : undefined} />
+        <StatTile
+          label="Records opened without a work reason"
+          value={atRisk.toLocaleString()}
+          hint={`of ${(risk.records_total ?? 0).toLocaleString()} opened in 30 days`}
+        />
+        <StatTile label="Emailed outside the bank" value={`${risk.mb_sent_out ?? 0} MB`} hint="last 30 days" />
+        <StatTile
+          label="Trap records opened"
+          value={risk.canary_hits ?? 0}
+          tone={risk.canary_hits ? "var(--critical)" : undefined}
+          help="Fake customer records nobody should ever open. Opening one is a strong sign of snooping."
+        />
       </div>
 
-      <section className="panel p-4">
-        <h2 className="mb-2">Data-at-risk meter</h2>
-        <RiskMeter value={risk.records_at_risk ?? 0} max={AT_RISK_FULL} label={`${risk.records_at_risk ?? 0}`} />
-        <p className="muted mt-1 text-xs">Counts what this person pulled with no work reason over 30 days, so slow leaks add up.</p>
+      <section className="panel p-5">
+        <h2 className="mb-2 flex items-center gap-1">
+          Data at risk
+          <InfoTip text="Adds up every customer record this person opened with no loan, ticket or branch visit behind it, over 30 days. Slow leaks fill this bar too." />
+        </h2>
+        <RiskMeter value={atRisk} max={AT_RISK_FULL} label={atRisk.toLocaleString()} />
+        <p className="muted mt-1 text-sm">The bar is full at {AT_RISK_FULL.toLocaleString()} records.</p>
       </section>
 
-      <section className="panel p-4">
-        <h2 className="mb-3">Risk over 30 days</h2>
+      <section className="panel p-5">
+        <h2 className="mb-1">Risk over the last 30 days</h2>
+        <p className="muted mb-3 text-sm">0 is normal work, 100 is very likely theft.</p>
         <LineChart
           labels={d.timeline.map((t) => t.day.slice(5))}
+          yTitle="Risk score"
           series={[
-            { label: "Daily score", data: d.timeline.map((t) => t.daily_score), color: "#fb923c" },
-            { label: "30-day risk memory", data: d.timeline.map((t) => t.cumulative_risk), color: "#f43f5e", fill: true },
-            { label: "ML anomaly", data: d.timeline.map((t) => t.ml_score), color: "#38bdf8", dashed: true },
+            { label: "Risk that day", data: d.timeline.map((t) => t.daily_score), color: C.orange },
+            { label: "Built-up 30-day risk", data: d.timeline.map((t) => t.cumulative_risk), color: C.red, fill: true },
+            { label: "How unusual (AI model)", data: d.timeline.map((t) => t.ml_score), color: C.navy, dashed: true },
           ]}
         />
       </section>
@@ -79,44 +113,48 @@ export function EmployeeDetailPage() {
           empty="No alerts for this person."
           onRowClick={(a) => nav(`/alerts/${encodeURIComponent(a.alert_id)}`)}
           columns={[
-            { key: "s", header: "Severity", render: (a) => <SeverityBadge severity={a.severity} /> },
-            { key: "t", header: "Alert", render: (a) => a.title },
-            { key: "d", header: "Day", render: (a) => a.day },
-            { key: "sc", header: "Score", render: (a) => <RiskMeter value={a.score} /> },
+            { key: "s", header: "Level", render: (a) => <SeverityBadge severity={a.severity} /> },
+            { key: "t", header: "What happened", render: (a) => <span className="font-medium">{plainTitle(a.title)}</span> },
+            { key: "d", header: "Date", render: (a) => <span className="whitespace-nowrap">{a.day}</span> },
+            { key: "sc", header: "Risk (0-100)", render: (a) => <RiskMeter value={a.score} /> },
           ]}
         />
       </section>
 
-      <section>
-        <h2 className="mb-3">Recent flagged events</h2>
+      <AnalystDetails title="Recent suspicious actions (details for analysts)">
         <DataTable<EmployeeDetail["recent_events"][number]>
           rows={d.recent_events.slice(0, 25)}
-          empty="No flagged events."
+          empty="No flagged actions."
           columns={[
-            { key: "ts", header: "Time", render: (e) => <span className="mono text-xs">{e.ts.slice(0, 16)}</span> },
-            { key: "t", header: "Event", render: (e) => e.event_type.replace(/_/g, " ") },
-            { key: "o", header: "Object", render: (e) => e.customer_id ?? e.recipient ?? e.attachment ?? "" },
+            { key: "ts", header: "Time", render: (e) => <span className="mono whitespace-nowrap text-sm">{e.ts.slice(0, 16).replace("T", " ")}</span> },
+            { key: "t", header: "Action", render: (e) => eventLabel(e.event_type) },
+            { key: "o", header: "Customer / recipient / file", render: (e) => <span className="mono text-sm">{e.customer_id ?? e.recipient ?? e.attachment ?? ""}</span> },
             { key: "w", header: "Where", render: (e) => `${e.device} · ${e.city}` },
             {
               key: "f",
-              header: "Flags",
+              header: "Why it stands out",
               render: (e) => (
-                <span className="flex flex-wrap gap-1 text-xs">
-                  {e.canary ? <Flag tone="rose">canary</Flag> : null}
-                  {!e.linked ? <Flag tone="orange">no work link</Flag> : null}
+                <span className="flex flex-wrap gap-1 text-sm">
+                  {e.canary ? <Flag tone="red">trap record</Flag> : null}
+                  {!e.linked ? <Flag tone="orange">no work reason</Flag> : null}
                   {e.new_device ? <Flag tone="orange">new device</Flag> : null}
-                  {e.off_hours ? <Flag>off hours</Flag> : null}
+                  {e.off_hours ? <Flag>outside work hours</Flag> : null}
                 </span>
               ),
             },
           ]}
         />
-      </section>
+      </AnalystDetails>
     </div>
   );
 }
 
-function Flag({ children, tone }: { children: string; tone?: "rose" | "orange" }) {
-  const cls = tone === "rose" ? "bg-rose-500/20 text-rose-200" : tone === "orange" ? "bg-orange-500/20 text-orange-200" : "bg-slate-500/20 text-slate-300";
-  return <span className={`rounded px-1.5 py-0.5 ${cls}`}>{children}</span>;
+function Flag({ children, tone }: { children: string; tone?: "red" | "orange" }) {
+  const cls =
+    tone === "red"
+      ? "bg-[var(--critical-soft)] text-[var(--critical)]"
+      : tone === "orange"
+        ? "bg-[var(--high-soft)] text-[var(--high)]"
+        : "bg-[var(--panel-2)] text-[var(--muted)]";
+  return <span className={`whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${cls}`}>{children}</span>;
 }

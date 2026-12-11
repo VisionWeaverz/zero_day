@@ -10,13 +10,9 @@ export function SortSelect({
   onChange: (v: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-[var(--muted)]">
+    <label className="flex items-center gap-2 text-sm font-medium text-[var(--muted)]">
       <span>{label}</span>
-      <select
-        className="rounded-lg input px-2 py-1.5 text-sm text-[var(--foreground)]"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
+      <select className="input cursor-pointer text-[var(--foreground)]" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

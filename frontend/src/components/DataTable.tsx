@@ -20,11 +20,11 @@ export function DataTable<T>({
 }) {
   return (
     <div className="panel overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead className="text-left text-[var(--muted)]">
+      <table className="min-w-full text-[0.95rem]">
+        <thead className="bg-[var(--panel-2)] text-left text-sm text-[var(--muted)]">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className={c.className ?? "px-4 py-3 font-medium"}>
+              <th key={c.key} className={c.className ?? "px-4 py-3 font-semibold"}>
                 {c.header}
               </th>
             ))}
@@ -42,7 +42,7 @@ export function DataTable<T>({
             <tr
               key={i}
               tabIndex={onRowClick ? 0 : undefined}
-              className={`border-t border-[var(--border)] transition-colors ${onRowClick ? "cursor-pointer hover:bg-white/[.03]" : ""}`}
+              className={`border-t border-[var(--border)] transition-colors ${onRowClick ? "cursor-pointer hover:bg-[var(--accent-soft)]/50" : ""}`}
               onClick={() => onRowClick?.(row)}
               onKeyDown={(e) => {
                 if (onRowClick && (e.key === "Enter" || e.key === " ")) {

@@ -14,16 +14,17 @@ export function FilterChip({
   return (
     <button
       type="button"
+      aria-pressed={!!active}
       onClick={onClick}
       className={clsx(
-        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+        "min-h-9 cursor-pointer rounded-full border px-3.5 py-1 text-sm font-medium transition-colors",
         active
-          ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]"
-          : "bg-[var(--panel-2)] border-[var(--border)] text-[var(--muted)] hover:border-slate-400/40 hover:text-[var(--foreground)]",
+          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+          : "border-[var(--border-strong)] bg-[var(--panel)] text-[var(--foreground)] hover:bg-[var(--panel-2)]",
       )}
     >
       {label}
-      {count != null ? <span className="ml-1 opacity-70">({count})</span> : null}
+      {count != null ? <span className="ml-1 opacity-80">({count})</span> : null}
     </button>
   );
 }
