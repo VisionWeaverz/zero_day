@@ -42,8 +42,30 @@ cat runs/redteam/report.md     # table per round + plans that got through
   baseline to show the LLM finds better evasions).
 - If Ollama fails mid-run, missing plans are filled by the heuristic and every scenario records
   its source (`attacker.source`: `ollama` or `heuristic-fallback`). `--strict` stops instead.
-- Env: `OLLAMA_URL` (default `http://localhost:11434`), `OLLAMA_MODEL` (default `granite4`),
-  `OLLAMA_TIMEOUT` seconds (default 300). No keys, nothing to commit.
+- The attacker asks the model for **one plan per call**, streamed, with output capped and a short
+  prompt (best 4 earlier attempts only), so a slow answer shows progress and a failed answer only
+  replaces that one plan with a heuristic plan.
+
+### Settings (env vars or flags, no keys)
+
+| Env var | Flag | Default | What |
+|---|---|---|---|
+| `OLLAMA_URL` | | `http://localhost:11434` | Ollama server |
+| `OLLAMA_MODEL` | `--model` | `granite4` | model to use |
+| `OLLAMA_PLAN_TIMEOUT` | `--timeout` | 900 s | longest one plan may take |
+| `OLLAMA_TIMEOUT` | | 600 s | longest wait for the next streamed chunk (model load + prompt read) |
+| `OLLAMA_HISTORY` | `--history` | 4 | earlier attempts shown to the model |
+| `OLLAMA_MAX_TOKENS` | | 400 | output cap per plan (a plan is ~200 tokens) |
+| `OLLAMA_NUM_CTX` | | 4096 | context window |
+
+### On a laptop CPU
+
+- `python -m app.redteam check` now times one real plan and estimates the round time.
+- If a plan takes more than a minute, try a smaller or faster Granite 4 variant, for example
+  `ollama pull granite4:micro-h` (3B) or `granite4:tiny-h` (mixture of experts, few active
+  parameters), then `--model granite4:micro-h`. Compare with `check` first; `ollama list`
+  shows the size of what you already have.
+- `--per-round 3` halves LLM time per round. The model stays loaded between calls (`keep_alive` 30 min).
 - A round with the built-in defender takes about 7 s on a laptop CPU plus LLM time.
 
 ## Two ways to plug in a defender

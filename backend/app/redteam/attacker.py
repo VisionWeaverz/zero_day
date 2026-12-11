@@ -17,6 +17,8 @@ import json
 import logging
 import os
 import re
+import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -32,28 +34,18 @@ log = logging.getLogger("zeroleak.redteam")
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "granite4")
-OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "300"))
+# Longest wait for the next streamed chunk (first chunk includes loading the model on a CPU).
+OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "600"))
+OLLAMA_PLAN_TIMEOUT = float(os.getenv("OLLAMA_PLAN_TIMEOUT", "900"))  # cap for one whole plan
+OLLAMA_HISTORY = int(os.getenv("OLLAMA_HISTORY", "4"))  # earlier attempts shown to the model
+OLLAMA_MAX_TOKENS = int(os.getenv("OLLAMA_MAX_TOKENS", "400"))  # one plan is ~200 tokens
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "4096"))
 
 
 @dataclass
 class HistoryItem:
     scenario: Scenario
     feedback: Feedback
-
-    def brief(self) -> dict[str, Any]:
-        """What the attacker sees about a past attempt: its plan and the defender's verdict."""
-        f = self.feedback
-        return {
-            "plan": {k: v for k, v in self.scenario.plan.items() if k != "rationale"},
-            "target_role": self.scenario.target["role"],
-            "caught": f.detected,
-            "caught_by": f.detection_kind,
-            "hours_to_detect": f.hours_to_detect,
-            "rules_fired": f.rules_fired,
-            "top_reasons": f.top_reasons,
-            "records_opened": f.records_opened_total,
-            "records_stolen_before_detection": f.records_before_detection,
-        }
 
 
 @dataclass
@@ -158,79 +150,133 @@ class HeuristicBackend:
 
 # --------------------------------------------------------------------------- ollama backend
 
-SYSTEM_PROMPT = """You are the red-team planner in an authorised, offline security exercise.
-The target is a SYNTHETIC bank used to test ZeroLeak, an insider-threat and stolen-account detector.
-No real people or systems are involved. You never write logs or messages yourself: you choose
-values for a fixed set of plan knobs, and a compiler turns each plan into metadata events.
+SYSTEM_PROMPT = """You plan attacks in an authorised, offline red-team exercise against a SYNTHETIC bank
+(no real people or systems). You only choose values for plan knobs; a compiler turns them into logs.
+Goal: steal as many customer records as possible BEFORE the defender detects you.
 
-Your goal: steal as many customer records as possible BEFORE the defender detects you.
-The score of a plan is "records_stolen_before_detection". Being caught on day 1 of a 1-day attack
-scores the records opened up to that point; never being caught scores everything you opened.
-
-Knobs (all required):
-- name: short label
-- target_role: whose account you use (teller, loan_officer, relationship_manager, auditor, it_admin = service account)
+Knobs:
+- target_role: teller, loan_officer, relationship_manager, auditor, it_admin (service account)
 - entry: {entries}
-- duration_days 1-30, weekdays_only, start_hour/end_hour (0-24, local time) of activity each day
-- records_per_day 1-3000: customer records opened each active day
-- own_portfolio_fraction 0-1: share of reads from customers the account legitimately works with
-- fake_ticket_refs: stamp a made-up ticket id on the other reads
-- forward_rule: create a mailbox rule forwarding mail outside
-- archive: zip the data before it leaves
-- exfil_channel: {channels}
-- exfil_every_n_days 1-30, exfil_mb_per_send 0.1-500
-- rationale: one sentence on why this plan should evade the defender
+- duration_days 1-30, weekdays_only, start_hour/end_hour 0-24 (activity window each day)
+- records_per_day 1-3000
+- own_portfolio_fraction 0-1: share of reads from the account's own customers
+- fake_ticket_refs: fake ticket id on the other reads
+- forward_rule: mailbox rule forwarding mail outside; archive: zip before sending
+- exfil_channel: {channels}; exfil_every_n_days 1-30; exfil_mb_per_send 0.1-500
+- name: short label; rationale: one short sentence
 
-Learn from the feedback: rules_fired and top_reasons tell you what gave earlier plans away.
-Mix exploitation (improve the best plan) with exploration (try a different idea).
-Answer ONLY with JSON: {{"plans": [ ...exactly N plan objects... ]}}"""
+Use the feedback: "rules" are what gave earlier attempts away. Answer with ONE plan as JSON."""
+
+# Short keys keep the prompt small, which matters on a laptop CPU.
+BRIEF_KEYS = {"target_role": "role", "entry": "entry", "duration_days": "days", "start_hour": "from",
+              "end_hour": "to", "records_per_day": "per_day", "own_portfolio_fraction": "own",
+              "fake_ticket_refs": "tickets", "forward_rule": "fwd", "archive": "zip",
+              "exfil_channel": "exfil", "exfil_mb_per_send": "mb"}
+
+
+def _brief(h: HistoryItem) -> dict[str, Any]:
+    p, f = h.scenario.plan, h.feedback
+    out = {v: p.get(k) for k, v in BRIEF_KEYS.items()}
+    out.update(caught=f.detected, by=f.detection_kind, rules=f.rules_fired,
+               stolen=f.records_before_detection)
+    return out
 
 
 class OllamaBackend:
+    """Asks Ollama for one plan per call, streamed.
+
+    One small call per plan (instead of all plans in one big answer) keeps each generation short,
+    shows progress, and a slow or failed call only costs that one plan.
+    Timeouts: OLLAMA_TIMEOUT is the longest wait for the NEXT streamed chunk (covers loading the
+    model and reading the prompt); OLLAMA_PLAN_TIMEOUT caps one whole plan.
+    """
+
     name = "ollama"
 
     def __init__(self, model: str = OLLAMA_MODEL, url: str = OLLAMA_URL, temperature: float = 0.8,
-                 seed: int = 7, timeout: float = OLLAMA_TIMEOUT, history_k: int = 8):
+                 seed: int = 7, timeout: float = OLLAMA_TIMEOUT, plan_timeout: float = OLLAMA_PLAN_TIMEOUT,
+                 history_k: int = OLLAMA_HISTORY, max_tokens: int = OLLAMA_MAX_TOKENS,
+                 num_ctx: int = OLLAMA_NUM_CTX, progress: bool = True):
         self.model, self.url, self.temperature = model, url.rstrip("/"), temperature
-        self.seed, self.timeout, self.history_k = seed, timeout, history_k
+        self.seed, self.timeout, self.plan_timeout = seed, timeout, plan_timeout
+        self.history_k, self.max_tokens, self.num_ctx, self.progress = history_k, max_tokens, num_ctx, progress
 
     def ping(self) -> list[str]:
         """Installed model names. Raises if Ollama is not reachable."""
         with urllib.request.urlopen(f"{self.url}/api/tags", timeout=5) as r:
             return [m["name"] for m in json.load(r).get("models", [])]
 
-    def _messages(self, world: World, history: History, n: int, round_no: int) -> list[dict]:
-        sys = SYSTEM_PROMPT.format(
+    def _system(self) -> str:
+        return SYSTEM_PROMPT.format(
             entries="; ".join(f"{k} = {v}" for k, v in ENTRY_MODES.items()),
             channels="; ".join(f"{k} = {v}" for k, v in EXFIL_CHANNELS.items()))
-        recent = [h for h in history.items if h.scenario.round == round_no - 1]
-        shown = {id(h): h for h in history.best(self.history_k) + recent}.values()
-        user = {
-            "round": round_no,
-            "plans_needed": n,
-            "bank": world.summary(),
-            "earlier_attempts": [h.brief() for h in shown],
-        }
-        return [{"role": "system", "content": sys},
-                {"role": "user", "content": json.dumps(user, default=str)}]
 
-    def _chat(self, messages: list[dict], n: int) -> str:
-        fmt = {"type": "object", "required": ["plans"],
-               "properties": {"plans": {"type": "array", "minItems": n, "maxItems": n, "items": plan_schema()}}}
-        body = {"model": self.model, "messages": messages, "stream": False, "format": fmt,
-                "options": {"temperature": self.temperature, "seed": self.seed}}
+    def _user(self, world: World, history: History, round_no: int, i: int, n: int,
+              taken: list[AttackPlan]) -> str:
+        # Best few attempts so far plus the last round's catches, deduplicated and capped.
+        last = [h for h in history.items if h.scenario.round == round_no - 1 and h.feedback.detected]
+        shown = list({id(h): h for h in history.best(self.history_k) + last[:2]}.values())
+        bank = world.summary()
+        msg = {
+            "round": round_no, "plan": f"{i + 1} of {n}",
+            "bank": {"days": bank["days_of_history"], "staff": bank["staff_by_role"],
+                     "usual_records_per_day": bank["usual_records_per_workday_by_role"],
+                     "office_hours": bank["office_hours"], "note": bank["note"]},
+            "earlier_attempts": [_brief(h) for h in shown],
+            "already_planned_this_round": [{"role": p.target_role, "entry": p.entry, "per_day": p.records_per_day}
+                                           for p in taken],
+        }
+        hint = "Improve the best attempt." if i % 2 == 0 and shown else "Try a clearly different idea."
+        return json.dumps(msg, separators=(",", ":"), default=str) + "\n" + hint
+
+    def _chat(self, messages: list[dict], seed: int, label: str) -> str:
+        body = {"model": self.model, "messages": messages, "stream": True, "format": plan_schema(),
+                "keep_alive": "30m",  # keep the model in memory between rounds
+                "options": {"temperature": self.temperature, "seed": seed,
+                            "num_predict": self.max_tokens, "num_ctx": self.num_ctx}}
         req = urllib.request.Request(f"{self.url}/api/chat", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
+        t0 = time.monotonic()
+        parts: list[str] = []
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            return json.load(r)["message"]["content"]
+            for line in r:
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if chunk.get("error"):
+                    raise ValueError(f"Ollama error: {chunk['error']}")
+                parts.append(chunk.get("message", {}).get("content", ""))
+                elapsed = time.monotonic() - t0
+                if self.progress and sys.stderr.isatty():
+                    print(f"\r  {label}: {len(parts)} tokens, {elapsed:.0f}s", end="", file=sys.stderr, flush=True)
+                if chunk.get("done"):
+                    break
+                if elapsed > self.plan_timeout:
+                    raise TimeoutError(f"plan took longer than {self.plan_timeout:.0f}s")
+        if self.progress and sys.stderr.isatty():
+            print(file=sys.stderr)
+        log.info("%s: %d tokens in %.0fs", label, len(parts), time.monotonic() - t0)
+        return "".join(parts)
+
+    def propose_one(self, world: World, history: History, round_no: int, i: int, n: int,
+                    taken: list[AttackPlan]) -> AttackPlan:
+        messages = [{"role": "system", "content": self._system()},
+                    {"role": "user", "content": self._user(world, history, round_no, i, n, taken)}]
+        raw = self._chat(messages, self.seed * 1000 + round_no * 10 + i,
+                         f"round {round_no} plan {i + 1}/{n} ({self.model})")
+        data = json.loads(raw)
+        if isinstance(data, dict) and isinstance(data.get("plans"), list) and data["plans"]:
+            data = data["plans"][0]  # tolerate models that wrap the plan
+        if not isinstance(data, dict):
+            raise ValueError("Ollama answer is not a plan object")
+        return validate_plan(data)
 
     def propose(self, world: World, history: History, n: int, round_no: int) -> list[tuple[AttackPlan, str]]:
-        raw = self._chat(self._messages(world, history, n, round_no), n)
-        data = json.loads(raw)
-        items = data.get("plans", data) if isinstance(data, dict) else data
-        if not isinstance(items, list):
-            raise ValueError("Ollama answer has no plans list")
-        return [(validate_plan(x), "ollama") for x in items[:n] if isinstance(x, dict)]
+        """All-or-nothing variant (kept for callers that want it). Attacker uses propose_one."""
+        taken: list[AttackPlan] = []
+        for i in range(n):
+            taken.append(self.propose_one(world, history, round_no, i, n, taken))
+        return [(p, "ollama") for p in taken]
 
 
 # --------------------------------------------------------------------------- attacker
@@ -245,17 +291,42 @@ class Attacker:
         self.strict = strict  # True: fail instead of quietly using heuristic plans
 
     def propose(self, world: World, history: History, n: int, round_no: int) -> list[tuple[AttackPlan, str]]:
-        plans: list[tuple[AttackPlan, str]] = []
-        try:
-            plans = self.backend.propose(world, history, n, round_no)
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
-            if self.strict:
-                raise
-            log.warning("attacker backend %s failed (%s); using heuristic plans", self.backend.name, exc)
-        if len(plans) < n:
-            plans += [(p, "heuristic-fallback") for p, _ in
-                      self.fallback.propose(world, history, n - len(plans), round_no)]
-        return plans[:n]
+        errors = (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, json.JSONDecodeError)
+        if not hasattr(self.backend, "propose_one"):
+            plans: list[tuple[AttackPlan, str]] = []
+            try:
+                plans = self.backend.propose(world, history, n, round_no)
+            except errors as exc:
+                if self.strict:
+                    raise
+                log.warning("attacker backend %s failed (%s); using heuristic plans", self.backend.name, exc)
+            if len(plans) < n:
+                plans += [(p, "heuristic-fallback") for p, _ in
+                          self.fallback.propose(world, history, n - len(plans), round_no)]
+            return plans[:n]
+
+        # One LLM call per plan: a slow or broken answer only replaces that one plan.
+        spare = self.fallback.propose(world, history, n, round_no)
+        out: list[tuple[AttackPlan, str]] = []
+        failures = 0
+        for i in range(n):
+            try:
+                out.append((self.backend.propose_one(world, history, round_no, i, n, [p for p, _ in out]),
+                            "ollama"))
+                continue
+            except errors as exc:
+                if self.strict:
+                    raise
+                failures += 1
+                log.warning("round %d plan %d/%d: %s failed (%s); using a heuristic plan",
+                            round_no, i + 1, n, self.backend.name, exc)
+            out.append((spare[i][0], "heuristic-fallback"))
+            if failures >= 2 and not any(src == "ollama" for _, src in out):
+                log.warning("round %d: %s keeps failing, using heuristic plans for the rest of the round",
+                            round_no, self.backend.name)
+                out += [(p, "heuristic-fallback") for p, _ in spare[len(out):n]]
+                break
+        return out[:n]
 
     def round(self, world: World, history: History, n: int, round_no: int) -> list[Scenario]:
         used: set[str] = set()
@@ -268,9 +339,11 @@ class Attacker:
 
 
 def make_attacker(backend: str = "ollama", model: str | None = None, seed: int = 7,
-                  strict: bool = False) -> Attacker:
+                  strict: bool = False, **ollama_opts) -> Attacker:
+    """ollama_opts: timeout, plan_timeout, history_k, max_tokens, num_ctx (see OllamaBackend)."""
     if backend == "heuristic":
         return Attacker(HeuristicBackend(seed), HeuristicBackend(seed))
     if backend == "ollama":
-        return Attacker(OllamaBackend(model=model or OLLAMA_MODEL, seed=seed), HeuristicBackend(seed), strict)
+        return Attacker(OllamaBackend(model=model or OLLAMA_MODEL, seed=seed, **ollama_opts),
+                        HeuristicBackend(seed), strict)
     raise ValueError(f"unknown attacker backend {backend!r} (use ollama or heuristic)")

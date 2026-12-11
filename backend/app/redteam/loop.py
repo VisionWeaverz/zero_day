@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -97,20 +98,27 @@ def run(attacker: Attacker, rounds: int = 5, per_round: int = 6, defender: Defen
         out_dir: Path | str | None = None, seed: int = config.SEED, world: World | None = None
         ) -> tuple[list[RoundMetrics], History]:
     defender = defender or PipelineDefender(seed)
-    world = world or build_world(seed)
+    if world is None:
+        log.info("building the synthetic bank and baseline scores (about 10 s)")
+        world = build_world(seed)
     out = Path(out_dir) if out_dir else None
     history = History()
     metrics: list[RoundMetrics] = []
     for r in range(1, rounds + 1):
+        t0 = time.monotonic()
+        log.info("round %d/%d: attacker (%s) planning %d scenarios", r, rounds,
+                 getattr(attacker.backend, "model", attacker.backend.name), per_round)
         scenarios = attacker.round(world, history, per_round, r)
+        log.info("round %d/%d: defender (%s) scoring", r, rounds, defender.name)
         fb = grade_all(scenarios, defender.evaluate(world, scenarios))
         history.add(scenarios, fb)
         defender.learn(scenarios, fb)
         m = round_metrics(r, scenarios, fb)
         metrics.append(m)
-        log.info("round %d: %d/%d caught, %d records stolen before detection (max %d, %s)",
+        log.info("round %d: %d/%d caught, %d records stolen before detection (max %d, %s), "
+                 "%d/%d plans from the LLM, %.0fs",
                  r, m.detected, m.scenarios, m.records_stolen_before_detection,
-                 m.max_records_before_detection, m.best_plan)
+                 m.max_records_before_detection, m.best_plan, m.llm_plans, m.scenarios, time.monotonic() - t0)
         if out:
             write_json(out / f"round_{r:02d}" / "scenarios.json", scenarios)
             write_json(out / f"round_{r:02d}" / "feedback.json", fb)

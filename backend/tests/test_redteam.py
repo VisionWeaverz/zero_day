@@ -57,17 +57,19 @@ def test_grade_counts_only_records_before_detection():
 
 
 class _StubOllama(BaseHTTPRequestHandler):
-    reply = ""
+    replies: list = []  # one reply per call; a reply is the plan text, streamed in small chunks
     seen: list = []
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         _StubOllama.seen.append(body)
-        out = json.dumps({"message": {"role": "assistant", "content": _StubOllama.reply}}).encode()
+        text = _StubOllama.replies.pop(0) if _StubOllama.replies else "{}"
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/x-ndjson")
         self.end_headers()
-        self.wfile.write(out)
+        for i in range(0, len(text), 7):
+            self.wfile.write((json.dumps({"message": {"content": text[i:i + 7]}, "done": False}) + "\n").encode())
+        self.wfile.write((json.dumps({"message": {"content": ""}, "done": True}) + "\n").encode())
 
     def log_message(self, *a):
         pass
@@ -77,26 +79,47 @@ class _StubOllama(BaseHTTPRequestHandler):
 def stub_ollama():
     srv = HTTPServer(("127.0.0.1", 0), _StubOllama)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    _StubOllama.seen.clear()
     yield f"http://127.0.0.1:{srv.server_port}"
     srv.shutdown()
 
 
-def test_ollama_backend_plans_and_fallback(world, stub_ollama):
-    _StubOllama.reply = json.dumps({"plans": [
-        {"name": "llm-a", "target_role": "auditor", "entry": "insider", "records_per_day": 50,
-         "duration_days": 3, "exfil_channel": "none", "forward_rule": False},
-        {"name": "llm-b", "target_role": "it_admin", "records_per_day": 5000}]})
-    att = Attacker(OllamaBackend(model="granite4", url=stub_ollama), HeuristicBackend())
+def test_ollama_one_plan_per_streamed_call_with_per_plan_fallback(world, stub_ollama):
+    _StubOllama.replies = [
+        json.dumps({"name": "llm-a", "target_role": "auditor", "entry": "insider", "records_per_day": 50,
+                    "duration_days": 3, "exfil_channel": "none", "forward_rule": False}),
+        "not json",
+        json.dumps({"plans": [{"name": "llm-c", "target_role": "it_admin", "records_per_day": 5000}]}),
+    ]
+    att = Attacker(OllamaBackend(model="granite4", url=stub_ollama, progress=False), HeuristicBackend())
     sc = att.round(world, History(), 3, 1)
-    req = _StubOllama.seen[-1]
-    assert req["model"] == "granite4" and req["stream"] is False and "plans" in req["format"]["properties"]
-    assert [s.attacker["source"] for s in sc] == ["ollama", "ollama", "heuristic-fallback"]
-    assert sc[1].plan["records_per_day"] == 3000  # clamped
-    assert sc[1].target["account_kind"] == "service"
+    assert len(_StubOllama.seen) == 3  # one call per plan
+    req = _StubOllama.seen[0]
+    assert req["model"] == "granite4" and req["stream"] is True and req["keep_alive"]
+    assert req["options"]["num_predict"] > 0 and "records_per_day" in req["format"]["properties"]
+    assert [s.attacker["source"] for s in sc] == ["ollama", "heuristic-fallback", "ollama"]
+    assert sc[2].plan["records_per_day"] == 3000  # clamped
+    assert sc[2].target["account_kind"] == "service"
+    # The second call is told what was already planned, so plans differ.
+    assert "already_planned_this_round" in _StubOllama.seen[1]["messages"][1]["content"]
 
-    _StubOllama.reply = "not json"
-    sc = att.round(world, History(), 2, 1)
-    assert all(s.attacker["source"] == "heuristic-fallback" for s in sc)
+
+def test_ollama_down_gives_up_after_two_failures(world):
+    att = Attacker(OllamaBackend(url="http://127.0.0.1:9", progress=False, timeout=2), HeuristicBackend())
+    sc = att.round(world, History(), 4, 1)
+    assert [s.attacker["source"] for s in sc] == ["heuristic-fallback"] * 4
+
+
+def test_prompt_stays_small_as_history_grows(world):
+    from app.redteam.contract import Feedback
+    h = History()
+    base = compile_plan(world, AttackPlan(), "r01-s01", 1, set(), {})
+    for r in range(1, 30):
+        s = Scenario(**{**base.to_dict(), "scenario_id": f"r{r}", "round": r})
+        h.add([s], [grade(s, Feedback(s.scenario_id, r % 2 == 0, detected_at="2026-12-10T23:59:59",
+                                      rules_fired=["need_to_know", "canary"]))])
+    prompt = OllamaBackend(history_k=4)._user(world, h, 30, 0, 6, [])
+    assert len(prompt) < 2500
 
 
 def test_loop_adapts_and_writes_outputs(world, tmp_path):

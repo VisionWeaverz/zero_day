@@ -22,6 +22,15 @@ from pathlib import Path
 from app import config
 
 
+def _attacker(atk, a):
+    opts = {}
+    if a.timeout:
+        opts.update(plan_timeout=a.timeout, timeout=max(a.timeout, atk.OLLAMA_TIMEOUT))
+    if a.history is not None:
+        opts["history_k"] = a.history
+    return atk.make_attacker(a.backend, a.model, seed=a.seed, strict=a.strict, **opts)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.redteam")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -31,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--model", default=None, help="Ollama model (default $OLLAMA_MODEL or granite4)")
         p.add_argument("--seed", type=int, default=config.SEED, help="synthetic bank seed")
         p.add_argument("--per-round", type=int, default=6)
+        p.add_argument("--timeout", type=float, default=None,
+                       help="seconds one LLM plan may take (default $OLLAMA_PLAN_TIMEOUT or 900)")
+        p.add_argument("--history", type=int, default=None,
+                       help="earlier attempts shown to the LLM (default $OLLAMA_HISTORY or 4)")
         p.add_argument("--strict", action="store_true",
                        help="stop if Ollama fails instead of filling in with heuristic plans")
 
@@ -51,7 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--external", action="store_true",
                    help="feedback.json already written by another defender: only fill the metrics")
 
-    sub.add_parser("check", help="check Ollama").add_argument("--model", default=None)
+    p = sub.add_parser("check", help="check Ollama and time one plan")
+    p.add_argument("--model", default=None)
+    p.add_argument("--no-generate", action="store_true", help="only check the server and model")
     sub.add_parser("schema", help="write JSON Schemas").add_argument("--out", default="../docs/redteam")
 
     a = ap.parse_args(argv)
@@ -71,8 +86,26 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         ok = any(m == b.model or m.split(":")[0] == b.model for m in models)
         print(f"Ollama up at {b.url}. Models: {', '.join(models) or 'none'}")
-        print("Model ready." if ok else f"Model {b.model} missing: run `ollama pull {b.model}`")
-        return 0 if ok else 1
+        if not ok:
+            print(f"Model {b.model} missing: run `ollama pull {b.model}`")
+            return 1
+        print("Model ready.")
+        if a.no_generate:
+            return 0
+        import time
+        print("Timing one attack plan (the first call also loads the model)...")
+        world = loop.build_world(config.SEED)
+        t0 = time.monotonic()
+        try:
+            plan = b.propose_one(world, atk.History(), 1, 0, 1, [])
+        except Exception as exc:  # noqa: BLE001
+            print(f"Generation failed: {exc}")
+            return 1
+        secs = time.monotonic() - t0
+        print(f"OK in {secs:.0f}s: {plan.name} ({plan.target_role}, {plan.entry}, {plan.records_per_day}/day)")
+        print(f"A round of 6 plans will take about {secs * 6 / 60:.0f} min plus ~7 s of scoring."
+              + (" Consider a smaller model (see docs/redteam-contract.md) or --per-round 3." if secs > 60 else ""))
+        return 0
 
     if a.cmd == "schema":
         out = Path(a.out)
@@ -84,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if a.cmd == "run":
-        metrics, _ = loop.run(atk.make_attacker(a.backend, a.model, seed=a.seed, strict=a.strict), rounds=a.rounds,
+        metrics, _ = loop.run(_attacker(atk, a), rounds=a.rounds,
                               per_round=a.per_round, out_dir=a.out, seed=a.seed)
         print((Path(a.out) / "report.md").read_text())
         return 0
@@ -99,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
             if (prev / "feedback.json").exists():
                 sc = loop.read_scenarios(prev / "scenarios.json")
                 history.add(sc, loop.grade_all(sc, loop.read_feedback(prev / "feedback.json")))
-        scenarios = atk.make_attacker(a.backend, a.model, seed=a.seed, strict=a.strict).round(world, history, a.per_round, a.round)
+        scenarios = _attacker(atk, a).round(world, history, a.per_round, a.round)
         loop.write_json(rdir / "scenarios.json", scenarios)
         print(f"wrote {len(scenarios)} scenarios to {rdir / 'scenarios.json'}")
         return 0
