@@ -13,6 +13,8 @@ import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
 import { containEmployee, getEmployee, releaseEmployee, type Alert, type EmployeeDetail } from "@/lib/api";
 import { eventLabel, plainTitle, SEVERITY_HELP } from "@/lib/labels";
+import { useViewMode } from "@/lib/viewMode";
+import { ManagerPersonView } from "@/pages/ManagerPersonView";
 
 /** Data-at-risk meter: 30-day count of records opened with no work link. 1,000+ fills the bar. */
 const AT_RISK_FULL = 1000;
@@ -21,6 +23,7 @@ export function EmployeeDetailPage() {
   const { userId = "" } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const mode = useViewMode();
   const q = useQuery({ queryKey: ["employee", userId], queryFn: () => getEmployee(userId) });
   const contain = useMutation({ mutationFn: () => containEmployee(userId), onSuccess: () => qc.invalidateQueries() });
   const release = useMutation({ mutationFn: () => releaseEmployee(userId), onSuccess: () => qc.invalidateQueries() });
@@ -28,6 +31,7 @@ export function EmployeeDetailPage() {
   if (q.isLoading) return <p className="muted">Loading…</p>;
   if (!q.data) return <p className="text-[var(--critical)]">Staff member not found.</p>;
   const d = q.data;
+  if (mode === "manager") return <ManagerPersonView d={d} />;
   const risk = d.data_at_risk;
   const atRisk = risk.records_at_risk ?? 0;
 

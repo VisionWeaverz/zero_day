@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from app import locks
 from app import config, store
 from app.detect import explainer_name, train_and_score
 from app.features import tag_events, user_day_features
@@ -53,6 +54,7 @@ def run(seed: int = config.SEED, data: Dataset | None = None) -> State:
     alerts = build_alerts(days, data.employees)
     at_risk = data_at_risk(days, data.end)
     state = State(data, tagged, days, alerts, at_risk, source, round(time.perf_counter() - t0, 2))
+    state.containment = locks.load()  # locks survive a re-run and a restart
     with _lock:
         _state = state
     log.info("pipeline: %s events, %s user-days, %s alerts in %ss (%s, explainer=%s)",

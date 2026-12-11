@@ -3,7 +3,9 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { Card, Unavailable, WsHead } from "@/components/Workspace";
-import { getWorkCases, getWorkLedger, readWorkRecords, type WorkCase, type WorkDecision } from "@/lib/api";
+import { getAccountStatus, getWorkCases, getWorkLedger, readWorkRecords, type AccountStatus, type WorkCase, type WorkDecision } from "@/lib/api";
+import { LockKeyhole } from "lucide-react";
+import { sevColor } from "@/components/LockControl";
 import { useSession } from "@/lib/session";
 import { QueryState } from "@/pages/ManagerPages";
 
@@ -77,6 +79,8 @@ export function MyAccessPage() {
   const session = useSession();
   const me = session?.employeeId ?? "";
   const cases = useQuery({ queryKey: ["work-cases"], queryFn: getWorkCases });
+  const status = useQuery({ queryKey: ["account-status", me], queryFn: () => getAccountStatus(me), enabled: !!me, refetchInterval: 10_000 });
+  const locked = status.data?.locked ?? false;
   const mine = (cases.data ?? []).filter((c) => c.assigned_officers.includes(me));
 
   return (
@@ -85,10 +89,11 @@ export function MyAccessPage() {
       <p className="takeaway mb-4 text-sm">
         Demo mode: your staff ID ({me || "none"}) is sent by this browser. A bank deployment would take it from your verified sign-in on the server.
       </p>
+      {locked && status.data ? <LockedCard s={status.data} /> : null}
       <QueryState q={cases}>
-        <div className="space-y-4">
+        <div className="space-y-4" aria-disabled={locked || undefined}>
           {mine.map((c) => (
-            <WorkItem key={c.work_id} c={c} me={me} />
+            <WorkItem key={c.work_id} c={c} me={me} locked={locked} />
           ))}
           {!mine.length ? <p className="muted panel p-5">You have no approved work that needs customer files.</p> : null}
         </div>
@@ -97,7 +102,23 @@ export function MyAccessPage() {
   );
 }
 
-function WorkItem({ c, me }: { c: WorkCase; me: string }) {
+/** Warning card for a locked account, coloured by the level behind the lock. Plain reason only. */
+function LockedCard({ s }: { s: AccountStatus }) {
+  const color = sevColor(s.severity);
+  return (
+    <section role="alert" className="panel mb-4 border-l-[6px] p-5" style={{ borderLeftColor: color, background: `color-mix(in srgb, ${color} 7%, white)` }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <LockKeyhole className="h-5 w-5" style={{ color }} aria-hidden="true" />
+        <h2 style={{ color }}>Your account is locked</h2>
+        {s.at ? <span className="muted text-sm">since {new Date(s.at).toLocaleString()}</span> : null}
+      </div>
+      <p className="mt-2 max-w-3xl">{s.reason}</p>
+      <p className="muted mt-2 text-sm">Your work below is paused until your manager unlocks the account.</p>
+    </section>
+  );
+}
+
+function WorkItem({ c, me, locked }: { c: WorkCase; me: string; locked: boolean }) {
   const qc = useQueryClient();
   const ledger = useQuery({ queryKey: ["work-ledger", c.work_id], queryFn: () => getWorkLedger(c.work_id) });
   const [ids, setIds] = useState(c.approved_customer_ids[0] ?? "");
@@ -128,7 +149,11 @@ function WorkItem({ c, me }: { c: WorkCase; me: string }) {
   };
 
   return (
-    <Card title={<span className="mono">{c.work_id}</span>} sub={<span className="muted text-sm capitalize">Status: {c.status}</span>}>
+    <Card
+      className={locked ? "pointer-events-none select-none opacity-50 grayscale" : ""}
+      title={<span className="mono">{c.work_id}</span>}
+      sub={<span className="muted text-sm capitalize">Status: {locked ? "paused (account locked)" : c.status}</span>}
+    >
       <div className="grid gap-5 p-5 lg:grid-cols-2">
         <div className="space-y-2 text-sm">
           <p>
@@ -143,8 +168,8 @@ function WorkItem({ c, me }: { c: WorkCase; me: string }) {
             <label htmlFor={`ids-${c.work_id}`} className="font-semibold">
               Customer IDs to open (comma separated)
             </label>
-            <input id={`ids-${c.work_id}`} className="input" value={ids} onChange={(e) => setIds(e.target.value)} required />
-            <button className="btn btn-primary justify-self-start" disabled={busy}>
+            <input id={`ids-${c.work_id}`} className="input" value={ids} onChange={(e) => setIds(e.target.value)} required disabled={locked} />
+            <button className="btn btn-primary justify-self-start" disabled={busy || locked}>
               {busy ? "Checking…" : "Open files"}
             </button>
           </form>

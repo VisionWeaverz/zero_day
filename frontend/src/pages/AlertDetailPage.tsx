@@ -1,6 +1,6 @@
 import { HeroBand } from "@/components/PageHeader";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, ShieldOff } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -10,10 +10,11 @@ import { InfoTip } from "@/components/InfoTip";
 import { riskColor } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
-import { containEmployee, getAlert, getEmployee, STAGE_LABEL, STAGES, releaseEmployee } from "@/lib/api";
+import { getAlert, getEmployee, STAGE_LABEL, STAGES } from "@/lib/api";
 import { facts, niceDay, personName, personRole, steps, URGENCY, type Step as StoryStep } from "@/lib/story";
 import { useViewMode } from "@/lib/viewMode";
 import { Facts } from "@/components/CaseCard";
+import { LockControl } from "@/components/LockControl";
 import { TabStrip } from "@/components/TabStrip";
 import { useState } from "react";
 import { eventLabel } from "@/lib/labels";
@@ -22,19 +23,10 @@ import { ALERT_KIND_LABEL, plainTitle, SEVERITY_HELP } from "@/lib/labels";
 
 export function AlertDetailPage() {
   const { alertId = "" } = useParams();
-  const qc = useQueryClient();
   const mode = useViewMode();
   const q = useQuery({ queryKey: ["alert", alertId], queryFn: () => getAlert(alertId) });
   const userId = q.data?.alert.user_id;
   const person = useQuery({ queryKey: ["employee", userId], queryFn: () => getEmployee(userId!), enabled: !!userId && q.data?.alert.kind !== "workgate_hold", retry: false });
-  const release = useMutation({
-    mutationFn: () => releaseEmployee(q.data!.alert.user_id),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-  const contain = useMutation({
-    mutationFn: () => containEmployee(q.data!.alert.user_id),
-    onSuccess: () => qc.invalidateQueries(),
-  });
 
   if (q.isLoading) return <p className="muted">Loading…</p>;
   if (!q.data) return <p className="text-[var(--critical)]">Case not found.</p>;
@@ -77,29 +69,9 @@ export function AlertDetailPage() {
               <span className="muted text-xl font-medium">/100</span>
             </div>
           </div>
-          <div className="grid gap-2">
-            {containment ? (
-              <>
-                <span className="btn border-[var(--ok)] text-[var(--ok)]">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Account locked
-                </span>
-                {mode === "analyst" ? (
-                  <button className="btn" onClick={() => release.mutate()} disabled={release.isPending}>
-                    {release.isPending ? "Unlocking…" : "Unlock account"}
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <button className="btn btn-danger" onClick={() => contain.mutate()} disabled={contain.isPending}>
-                <ShieldOff className="h-4 w-4" aria-hidden="true" /> {contain.isPending ? "Locking…" : "Lock this account"}
-              </button>
-            )}
-            {contain.error || release.error ? (
-              <p role="alert" className="max-w-56 text-sm text-[var(--critical)]">
-                That did not work, so nothing changed. {String(contain.error ?? release.error)}
-              </p>
-            ) : null}
-          </div>
+          {a.kind !== "workgate_hold" ? (
+            <LockControl userId={a.user_id} name={personName(employee)} locked={!!containment} lockedAt={containment?.at} />
+          ) : null}
         </div>
       </div>
       </HeroBand>

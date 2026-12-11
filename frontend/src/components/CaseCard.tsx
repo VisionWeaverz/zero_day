@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, ShieldOff } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
+
+import { LockControl } from "@/components/LockControl";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 
-import { containEmployee, type Alert, type DataAtRisk, type EmployeeRef } from "@/lib/api";
+import { type Alert, type DataAtRisk, type EmployeeRef } from "@/lib/api";
 import { facts, niceDay, personName, personRole, URGENCY } from "@/lib/story";
 
 export const EDGE: Record<string, string> = {
@@ -35,8 +36,6 @@ export function Facts({ items, big = false, onBlue = false }: { items: string[];
 
 /** One case: who, a few short facts, and the one action that matters. */
 export function CaseCard({ a, risk, person, compact = false }: { a: Alert; risk?: DataAtRisk; person?: Partial<EmployeeRef>; compact?: boolean }) {
-  const qc = useQueryClient();
-  const lock = useMutation({ mutationFn: () => containEmployee(a.user_id), onSuccess: () => qc.invalidateQueries() });
   const handled = a.status !== "open";
   const gate = a.kind === "workgate_hold";
   const canLock = !handled && !gate;
@@ -70,16 +69,7 @@ export function CaseCard({ a, risk, person, compact = false }: { a: Alert; risk?
         <Facts items={facts(a, risk)} />
       </div>
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
-        {canLock ? (
-          <button className="btn btn-danger" onClick={() => lock.mutate()} disabled={lock.isPending}>
-            <ShieldOff className="h-4 w-4" aria-hidden="true" /> {lock.isPending ? "Locking…" : "Lock account"}
-          </button>
-        ) : null}
-        {lock.error ? (
-          <span role="alert" className="text-sm text-[var(--critical)]">
-            Lock failed, nothing changed.
-          </span>
-        ) : null}
+        {canLock ? <LockControl compact userId={a.user_id} name={personName({ ...a, ...person })} locked={false} /> : null}
         <Link to={href} className="btn">
           See what happened <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Facts } from "@/components/CaseCard";
+import { LockControl } from "@/components/LockControl";
 import { BarChart, C, LineChart } from "@/components/Charts";
 import { RiskMeter } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
@@ -127,6 +128,7 @@ export function ManagerOverviewPage() {
                         <th>Peak daily risk (0–100)</th>
                         <th className="text-right">Records at risk</th>
                         <th>Open cases</th>
+                        <th>Account</th>
                         <th />
                       </tr>
                     </thead>
@@ -157,8 +159,11 @@ export function ManagerOverviewPage() {
                               )}
                             </td>
                             <td>
-                              <Link to={`/staff/${p.user_id}`} className="whitespace-nowrap font-semibold text-[var(--accent)] hover:underline" aria-label={`Review ${personName(p)}`}>
-                                Review →
+                              <LockControl compact userId={p.user_id} name={personName(p)} locked={p.contained} />
+                            </td>
+                            <td>
+                              <Link to={`/staff/${p.user_id}`} className="whitespace-nowrap font-semibold text-[var(--accent)] hover:underline" aria-label={`See ${personName(p)}'s activity`}>
+                                Activity →
                               </Link>
                             </td>
                           </tr>
@@ -166,7 +171,7 @@ export function ManagerOverviewPage() {
                       })}
                       {!d.top_risky.length ? (
                         <tr>
-                          <td colSpan={6} className="muted">
+                          <td colSpan={7} className="muted">
                             No staff with risk in this window.
                           </td>
                         </tr>
@@ -384,3 +389,4 @@ export function ManagerReportsPage() {
     </div>
   );
 }
+

@@ -87,7 +87,13 @@ export type Containment = {
   reason: string;
   at: string;
   actions: { action: string; label: string; at: string; simulated: boolean }[];
+  /** Set by the server when the lock is made: the level behind it, and each side's reason. */
+  severity?: Severity;
+  manager_reason?: string;
+  employee_reason?: string;
 };
+export type LockReasons = { severity: Severity; manager_reason: string; employee_reason: string };
+export type AccountStatus = { user_id: string; locked: boolean; at?: string; severity?: Severity; reason?: string };
 
 export type GraphNode = { id: string; label: string; kind: string; risky?: boolean };
 export type GraphEdge = { id: string; source: string; target: string; label: string };
@@ -184,8 +190,11 @@ export const getAlert = (id: string) => request<AlertDetail>(`/alerts/${encodeUR
 export const getEmployees = (p: { q?: string; sort?: string } = {}) =>
   request<{ items: EmployeeRow[]; total: number }>(`/employees${qs(p)}`);
 export const getEmployee = (id: string) => request<EmployeeDetail>(`/employees/${encodeURIComponent(id)}`);
-export const containEmployee = (id: string) =>
-  request<Containment>(`/employees/${encodeURIComponent(id)}/contain`, { method: "POST" });
+export const containEmployee = (id: string, by = "analyst") =>
+  request<Containment>(`/employees/${encodeURIComponent(id)}/contain${qs({ reason: by })}`, { method: "POST" });
+export const getLockReasons = (id: string) => request<LockReasons>(`/employees/${encodeURIComponent(id)}/lock-reasons`);
+/** The employee's own account state: no evidence, only the plain reason. */
+export const getAccountStatus = (id: string) => request<AccountStatus>(`/employees/${encodeURIComponent(id)}/account-status`);
 export const releaseEmployee = (id: string) =>
   request<{ status: string }>(`/employees/${encodeURIComponent(id)}/release`, { method: "POST" });
 export const rerunPipeline = (seed?: number) =>

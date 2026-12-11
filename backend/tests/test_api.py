@@ -35,3 +35,41 @@ def test_replay_stream_contains_before_mail_out():
         assert scores == sorted(scores) and scores[-1] >= 90
         assert lines[-1]["contained"] is True
         assert any(x["type"] == "action" for x in lines)
+
+
+def test_lock_reasons_and_employee_view():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        top = c.get("/alerts", params={"severity": "critical"}).json()["items"][0]
+        uid = top["user_id"]
+        r = c.get(f"/employees/{uid}/lock-reasons").json()
+        assert r["severity"] == "critical" and r["manager_reason"].startswith("Critical level")
+        assert c.get(f"/employees/{uid}/account-status").json()["locked"] is False
+        c.post(f"/employees/{uid}/contain", params={"reason": "manager"})
+        mine = c.get(f"/employees/{uid}/account-status").json()
+        assert mine["locked"] and mine["severity"] == "critical"
+        # The employee gets a plain reason, never the manager's evidence.
+        assert mine["reason"] != r["manager_reason"] and "manager_reason" not in mine
+        c.post(f"/employees/{uid}/release")
+        assert c.get(f"/employees/{uid}/account-status").json()["locked"] is False
+
+
+def test_locked_account_gets_no_files_from_the_work_check():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        case = c.get("/workgate/cases").json()[0]
+        officer = case["assigned_officers"][0]
+        c.post(f"/employees/{officer}/contain")
+        try:
+            body = {"work_id": case["work_id"], "actor": officer, "session_id": "t",
+                    "items": [{"customer_id": case["approved_customer_ids"][0]}]}
+            d = c.post("/workgate/loan-portal/records", json=body).json()
+            assert d["allowed"] is False and "locked" in d["reason"].lower() and d["records"] == []
+        finally:
+            c.post(f"/employees/{officer}/release")

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app import locks
 from app.workgate.cases import verify
 from app.workgate.ledger import release, ledger, rolling_account_history
 from app.workgate.state import transaction
@@ -31,6 +32,9 @@ def cases():
 def records(endpoint: str, req: RecordRequest):
     if endpoint not in ("loan-portal", "doc-export"):
         raise HTTPException(404, "Unknown participating route")
+    if locks.is_locked(req.actor):
+        # A locked account gets nothing back, whatever the work case says.
+        return dict(allowed=False, reason="Account locked by your manager; no files returned", records=[], ledger=None)
     try:
         with transaction() as state:
             return release(state, req.work_id, req.actor, [item.model_dump() for item in req.items], endpoint, req.session_id)

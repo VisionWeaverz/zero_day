@@ -13,6 +13,7 @@ from datetime import timedelta
 
 import pandas as pd
 
+from app import locks
 from app import config, pipeline
 from app.detect import rule_hits
 from app.features import FEATURES
@@ -108,6 +109,7 @@ def stream(user_id: str | None = None, step_seconds: float | None = None) -> Ite
     if score >= AUTO_CONTAIN_AT:
         result = contain(user_id, reason=f"auto: replay score {score}")
         state.containment[user_id] = result
+        locks.save(state.containment)
         for a in result["actions"]:
             yield line({"type": "action", "phase": "contained", **a})
             time.sleep(pause / 3)

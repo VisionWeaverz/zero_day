@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from app import config, pipeline, replay, store
+from app import config, locks, pipeline, replay, store
 from app.detect import RULES, explainer_name
 from app.response import attack_graph, contain, incident_report
 from app.redteam.server import router as redteam_router
@@ -239,12 +239,36 @@ def get_employee(user_id: str):
     }
 
 
+def _lock_reasons(s, user_id: str) -> dict:
+    """Reasons from the person's worst open alert (or worst alert if none is open)."""
+    alerts = pd.concat([s.alerts, pd.DataFrame(_gate_alerts())], ignore_index=True)
+    mine = alerts[alerts.user_id == user_id]
+    order = ["critical", "high", "medium", "low"]
+    top = None
+    if len(mine):
+        mine = mine.assign(_r=mine.severity.map(order.index)).sort_values(["_r", "score"], ascending=[True, False])
+        top = mine.iloc[0]
+    risk = s.at_risk.set_index("user_id")
+    at_risk = risk.loc[user_id].to_dict() if user_id in risk.index else {}
+    return locks.reasons(top.severity if top is not None else None, top.kind if top is not None else None, at_risk)
+
+
+@app.get("/employees/{user_id}/lock-reasons")
+def lock_reasons(user_id: str):
+    """What a manager is told before locking, and what the employee will see."""
+    s = pipeline.get()
+    if user_id not in set(s.data.employees.user_id):
+        raise HTTPException(404, "employee not found")
+    return _lock_reasons(s, user_id)
+
+
 @app.post("/employees/{user_id}/contain")
 def contain_employee(user_id: str, reason: str = "analyst"):
     s = pipeline.get()
     if user_id not in set(s.data.employees.user_id):
         raise HTTPException(404, "employee not found")
-    s.containment[user_id] = contain(user_id, reason)
+    s.containment[user_id] = {**contain(user_id, reason), **_lock_reasons(s, user_id)}
+    locks.save(s.containment)
     return s.containment[user_id]
 
 
@@ -252,7 +276,21 @@ def contain_employee(user_id: str, reason: str = "analyst"):
 def release_employee(user_id: str):
     s = pipeline.get()
     s.containment.pop(user_id, None)
+    locks.save(s.containment)
     return {"user_id": user_id, "status": "released"}
+
+
+@app.get("/employees/{user_id}/account-status")
+def account_status(user_id: str):
+    """The employee's own view of their account: locked or not, and the plain reason. No evidence."""
+    s = pipeline.get()
+    if user_id not in set(s.data.employees.user_id):
+        raise HTTPException(404, "employee not found")
+    c = s.containment.get(user_id)
+    if not c:
+        return {"user_id": user_id, "locked": False}
+    return {"user_id": user_id, "locked": True, "at": c["at"], "severity": c.get("severity", "low"),
+            "reason": c.get("employee_reason") or locks.reasons(c.get("severity"), None, {})["employee_reason"]}
 
 
 @app.get("/replay/stream")
