@@ -336,7 +336,7 @@ export function ManagerReportsPage() {
             </Card>
           ) : null}
 
-          <Card title="Locked accounts" sub={<span className="muted text-sm">Locks are simulated in this demo</span>}>
+          <Card title="Locked accounts" sub={<span className="muted text-sm">Locks are saved on the server</span>}>
             {locked.length ? (
               <div className="overflow-x-auto">
                 <table className="table text-sm">

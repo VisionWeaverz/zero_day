@@ -1,23 +1,15 @@
 import { useSyncExternalStore } from "react";
 
+import { API } from "@/lib/api";
+
 /**
  * Who is signed in, and which workspace they get.
  *
- * DEMO MODE ONLY. This backend has no sign-in or role checks yet, so the email-to-role mapping
- * below lives in the browser and proves nothing. It only decides which screens to show. The
- * server does not enforce it, so any API call works for anyone. See the banner in the app shell.
+ * The server checks the email and password, decides the role, and signs a token. The browser
+ * only keeps that token to send with each request; every API call is checked again on the server.
  */
 export type WorkspaceRole = "manager" | "analyst" | "employee";
-export type Session = { email: string; role: WorkspaceRole; name: string; employeeId?: string };
-
-export const DEMO_MODE = true;
-
-export const DEMO_ACCOUNTS: Record<string, Omit<Session, "email">> = {
-  "manager@zeroleak.example": { role: "manager", name: "Branch manager (demo)" },
-  "analyst@zeroleak.example": { role: "analyst", name: "Security analyst (demo)" },
-  // A real staff member from the made-up bank, so the work check has their approved work.
-  "employee@zeroleak.example": { role: "employee", name: "Asha Rao (demo)", employeeId: "E001" },
-};
+export type Session = { email: string; role: WorkspaceRole; name: string; employeeId?: string; token: string; expires: number };
 
 export const ROLE_LABEL: Record<WorkspaceRole, string> = { manager: "Manager", analyst: "Analyst", employee: "Employee" };
 
@@ -36,8 +28,8 @@ function read(): Session | null {
   let value: Session | null = null;
   try {
     const s = raw ? (JSON.parse(raw) as Session) : null;
-    // Only accept sessions that still match a known demo account.
-    value = s && DEMO_ACCOUNTS[s.email]?.role === s.role ? { email: s.email, ...DEMO_ACCOUNTS[s.email] } : null;
+    // Expired sessions are dropped; the server would refuse the token anyway.
+    value = s && s.token && s.expires > Date.now() ? s : null;
   } catch {
     value = null;
   }
@@ -56,15 +48,30 @@ function write(s: Session | null) {
   listeners.forEach((l) => l());
 }
 
-/** Returns the workspace for a work email, or null when the email is not a known account. */
-export function signIn(email: string): Session | null {
-  const key = email.trim().toLowerCase();
-  const acct = DEMO_ACCOUNTS[key];
-  if (!acct) return null;
-  const s = { email: key, ...acct };
+/** Signs in on the server. Throws with a plain message when the email or password is wrong. */
+export async function signIn(email: string, password: string): Promise<Session> {
+  const res = await fetch(`${API}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim(), password }),
+  });
+  if (res.status === 401) throw new Error("Email or password is wrong.");
+  if (!res.ok) throw new Error("Sign-in is not available right now. Try again in a moment.");
+  const d = (await res.json()) as { token: string; expires_in: number; user: { email: string; name: string; role: WorkspaceRole; employee_id: string | null } };
+  const s: Session = {
+    email: d.user.email,
+    name: d.user.name,
+    role: d.user.role,
+    employeeId: d.user.employee_id ?? undefined,
+    token: d.token,
+    expires: Date.now() + d.expires_in * 1000,
+  };
   write(s);
   return s;
 }
+
+/** The current token, for API calls. */
+export const sessionToken = () => read()?.token;
 
 export const signOut = () => write(null);
 

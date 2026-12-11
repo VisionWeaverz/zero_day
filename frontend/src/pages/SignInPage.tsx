@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { Brand } from "@/components/Workspace";
-import { DEMO_ACCOUNTS, HOME, ROLE_LABEL, signIn, useSession } from "@/lib/session";
+import { HOME, signIn, useSession } from "@/lib/session";
 
 /** Work-email sign-in. No role dropdown: the email decides the workspace. */
 export function SignInPage() {
@@ -10,15 +10,21 @@ export function SignInPage() {
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   if (session) return <Navigate replace to={HOME[session.role]} />;
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const s = signIn(email);
-    if (!s) {
-      setError("This email is not on the demo account list.");
+    setBusy(true);
+    let s;
+    try {
+      s = await signIn(email, password);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
       return;
     }
     // Deep links (a case or staff page) open after sign-in; otherwise go to the workspace home.
@@ -44,7 +50,7 @@ export function SignInPage() {
         <div className="ws-login-form">
           <span className="eyebrow mb-3">Workspace access</span>
           <h2>Sign in</h2>
-          <p className="muted my-2">Enter your bank work email to open your workspace.</p>
+          <p className="muted my-2">Use your bank work email and password. Your workspace comes from your account.</p>
           <form onSubmit={submit} className="mt-6 grid gap-2">
             <label htmlFor="email" className="font-semibold">
               Work email
@@ -53,7 +59,7 @@ export function SignInPage() {
               id="email"
               type="email"
               autoComplete="username"
-              placeholder="name@bank.example"
+              placeholder="firstname.lastname@bankofdemo.in"
               required
               className="input"
               value={email}
@@ -63,8 +69,23 @@ export function SignInPage() {
               }}
               aria-describedby={error ? "login-error" : undefined}
             />
-            <button className="btn btn-primary mt-1 justify-between">
-              Continue <span aria-hidden="true">→</span>
+            <label htmlFor="password" className="mt-2 font-semibold">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              className="input"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
+            />
+            <button className="btn btn-primary mt-1 justify-between" disabled={busy}>
+              {busy ? "Signing in…" : "Sign in"} <span aria-hidden="true">→</span>
             </button>
             {error ? (
               <p id="login-error" role="alert" className="text-[var(--critical)]">
@@ -75,22 +96,9 @@ export function SignInPage() {
           <section className="ws-demo" aria-label="Demo accounts">
             <strong>Demo accounts</strong>
             <p className="muted my-1 text-sm">
-              Pick one to fill the field. Demo mode: this list lives in the browser and the server does not check roles yet.
+              Manager: manager@bankofdemo.in · Analyst: analyst@bankofdemo.in · Each staff member: firstname.lastname@bankofdemo.in (for example asha.rao@bankofdemo.in). The
+              password is set on the server.
             </p>
-            {Object.entries(DEMO_ACCOUNTS).map(([addr, a]) => (
-              <button
-                key={addr}
-                type="button"
-                className="ws-demo-email"
-                onClick={() => {
-                  setEmail(addr);
-                  setError("");
-                  document.getElementById("email")?.focus();
-                }}
-              >
-                {addr} <span className="muted no-underline">({ROLE_LABEL[a.role]})</span>
-              </button>
-            ))}
           </section>
         </div>
       </main>

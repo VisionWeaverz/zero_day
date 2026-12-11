@@ -7,11 +7,13 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from app import config, locks, pipeline, replay, store
+from pydantic import BaseModel
+
+from app import auth, config, locks, pipeline, replay, store
 from app.detect import RULES, explainer_name
 from app.response import attack_graph, contain, incident_report
 from app.redteam.server import router as redteam_router
@@ -24,7 +26,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    pipeline.run()
+    s = pipeline.run()
+    logging.getLogger("zeroleak.auth").info("demo accounts: %s", auth.seed_demo_accounts(s.data.employees))
     yield
 
 
@@ -68,6 +71,25 @@ def _alert_status(s: pipeline.State, a: dict) -> dict:
     return a
 
 
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/auth/login")
+def auth_login(body: LoginIn):
+    found = auth.login(body.email, body.password)
+    if not found:
+        raise HTTPException(401, "Email or password is wrong")
+    user, token = found
+    return {"token": token, "expires_in": auth.TOKEN_HOURS * 3600, "user": user.__dict__}
+
+
+@app.get("/auth/me")
+def auth_me(user: auth.User = Depends(auth.current_user)):
+    return user.__dict__
+
+
 @app.get("/health")
 def health():
     return {"ok": True}
@@ -79,13 +101,13 @@ def ready():
     return {"ok": True, "events": len(s.tagged), "database": store.ping()}
 
 
-@app.post("/pipeline/run")
+@app.post("/pipeline/run", dependencies=[Depends(auth.staff_only)])
 def run_pipeline(seed: int = config.SEED):
     s = pipeline.run(seed=seed)
     return {"source": s.source, "events": len(s.tagged), "alerts": len(s.alerts), "took_s": s.took_s}
 
 
-@app.get("/overview")
+@app.get("/overview", dependencies=[Depends(auth.staff_only)])
 def overview():
     s = pipeline.get()
     days, alerts = s.days, s.alerts
@@ -129,7 +151,7 @@ def overview():
     }
 
 
-@app.get("/alerts")
+@app.get("/alerts", dependencies=[Depends(auth.staff_only)])
 def list_alerts(severity: str | None = None, kind: str | None = None, status: str | None = None,
                 q: str | None = None, limit: int = Query(50, le=500), offset: int = 0):
     s = pipeline.get()
@@ -158,7 +180,7 @@ def _alert(s: pipeline.State, alert_id: str) -> dict:
     return _alert_status(s, _records(hit)[0])
 
 
-@app.get("/alerts/{alert_id}")
+@app.get("/alerts/{alert_id}", dependencies=[Depends(auth.staff_only)])
 def get_alert(alert_id: str):
     s = pipeline.get()
     a = _alert(s, alert_id)
@@ -177,7 +199,7 @@ def get_alert(alert_id: str):
     }
 
 
-@app.get("/employees")
+@app.get("/employees", dependencies=[Depends(auth.staff_only)])
 def list_employees(q: str | None = None, role: str | None = None, sort: str = "risk"):
     s = pipeline.get()
     latest = s.days[s.days.day == s.days.day.max()].set_index("user_id").cumulative_risk
@@ -207,7 +229,7 @@ def list_employees(q: str | None = None, role: str | None = None, sort: str = "r
     return {"items": rows, "total": len(rows)}
 
 
-@app.get("/employees/{user_id}")
+@app.get("/employees/{user_id}", dependencies=[Depends(auth.staff_only)])
 def get_employee(user_id: str):
     s = pipeline.get()
     emp = s.data.employees.set_index("user_id")
@@ -252,7 +274,7 @@ def _lock_reasons(s, user_id: str) -> dict:
     return locks.reasons(top.severity if top is not None else None, top.kind if top is not None else None, at_risk)
 
 
-@app.get("/employees/{user_id}/lock-reasons")
+@app.get("/employees/{user_id}/lock-reasons", dependencies=[Depends(auth.staff_only)])
 def lock_reasons(user_id: str):
     """What a manager is told before locking, and what the employee will see."""
     s = pipeline.get()
@@ -261,8 +283,8 @@ def lock_reasons(user_id: str):
     return _lock_reasons(s, user_id)
 
 
-@app.post("/employees/{user_id}/contain")
-def contain_employee(user_id: str, reason: str = "analyst"):
+@app.post("/employees/{user_id}/contain", dependencies=[Depends(auth.staff_only)])
+def contain_employee(user_id: str, reason: str = "analyst", user: auth.User = Depends(auth.current_user)):
     s = pipeline.get()
     if user_id not in set(s.data.employees.user_id):
         raise HTTPException(404, "employee not found")
@@ -271,7 +293,7 @@ def contain_employee(user_id: str, reason: str = "analyst"):
     return s.containment[user_id]
 
 
-@app.post("/employees/{user_id}/release")
+@app.post("/employees/{user_id}/release", dependencies=[Depends(auth.staff_only)])
 def release_employee(user_id: str):
     s = pipeline.get()
     s.containment.pop(user_id, None)
@@ -279,7 +301,7 @@ def release_employee(user_id: str):
     return {"user_id": user_id, "status": "released"}
 
 
-@app.get("/locks")
+@app.get("/locks", dependencies=[Depends(auth.staff_only)])
 def list_locks():
     """Every locked account, newest first, with the person's name: what the manager must see."""
     s = pipeline.get()
@@ -295,8 +317,9 @@ def list_locks():
 
 
 @app.get("/employees/{user_id}/account-status")
-def account_status(user_id: str):
+def account_status(user_id: str, user: auth.User = Depends(auth.current_user)):
     """The employee's own view of their account: locked or not, and the plain reason. No evidence."""
+    auth.self_or_staff(user, user_id)
     s = pipeline.get()
     if user_id not in set(s.data.employees.user_id):
         raise HTTPException(404, "employee not found")
@@ -307,18 +330,18 @@ def account_status(user_id: str):
             "reason": c.get("employee_reason") or locks.reasons(c.get("severity"), None, {})["employee_reason"]}
 
 
-@app.get("/replay/stream")
+@app.get("/replay/stream", dependencies=[Depends(auth.staff_only)])
 def replay_stream(user_id: str | None = None, step_seconds: float | None = Query(None, ge=0, le=10)):
     return StreamingResponse(replay.stream(user_id, step_seconds), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
-@app.get("/meta/rules")
+@app.get("/meta/rules", dependencies=[Depends(auth.staff_only)])
 def rules():
     return [{**r.__dict__, "stage_label": STAGE_LABEL[r.stage]} for r in RULES.values()]
 
 
-@app.post('/alerts/{alert_id}/dismiss')
+@app.post('/alerts/{alert_id}/dismiss', dependencies=[Depends(auth.staff_only)])
 def dismiss_gate_alert(alert_id: str):
     from app.workgate.state import transaction
     with transaction() as state:

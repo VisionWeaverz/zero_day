@@ -12,11 +12,26 @@ function resolveApiBase(): string {
 
 export const API = resolveApiBase();
 
+/** Bearer token of the signed-in user, read straight from storage (avoids an import cycle). */
+function authHeader(): Record<string, string> {
+  try {
+    const t = (JSON.parse(localStorage.getItem("zl-session") ?? "null") as { token?: string } | null)?.token;
+    return t ? { Authorization: `Bearer ${t}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...authHeader(), ...init?.headers },
   });
+  if (res.status === 401 && !path.startsWith("/redteam")) {
+    // Token missing or expired: back to the sign-in page.
+    localStorage.removeItem("zl-session");
+    window.location.assign(`/sign-in`);
+  }
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
@@ -204,7 +219,7 @@ export const rerunPipeline = (seed?: number) =>
 
 /** Read an NDJSON stream line by line (used by the live attack replay). */
 export async function streamNdjson<T>(path: string, onLine: (obj: T) => void, signal?: AbortSignal) {
-  const res = await fetch(`${API}${path}`, { signal });
+  const res = await fetch(`${API}${path}`, { signal, headers: authHeader() });
   if (!res.ok || !res.body) throw new Error(`stream failed: ${res.status}`);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

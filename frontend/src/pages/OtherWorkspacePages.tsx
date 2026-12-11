@@ -86,9 +86,6 @@ export function MyAccessPage() {
   return (
     <div>
       <WsHead title="My access" what="Customer files you can open for your approved work, and what the work check decided." />
-      <p className="takeaway mb-4 text-sm">
-        Demo mode: your staff ID ({me || "none"}) is sent by this browser. A bank deployment would take it from your verified sign-in on the server.
-      </p>
       {locked && status.data ? <LockedCard s={status.data} /> : null}
       <QueryState q={cases}>
         <div className="space-y-4" aria-disabled={locked || undefined}>

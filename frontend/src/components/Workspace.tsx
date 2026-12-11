@@ -4,7 +4,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react
 
 import { AlertBell } from "@/components/AlertBell";
 import { SEVERITY_HELP } from "@/lib/labels";
-import { DEMO_MODE, HOME, ROLE_LABEL, signOut, useSession, type WorkspaceRole } from "@/lib/session";
+import { HOME, ROLE_LABEL, signOut, useSession, type WorkspaceRole } from "@/lib/session";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
 
@@ -106,12 +106,7 @@ export function WorkspaceShell() {
             </button>
           </div>
         </header>
-        {DEMO_MODE ? (
-          <div className="ws-demo-banner" role="note">
-            <strong>Demo mode.</strong> Your workspace comes from a demo email list in this browser. The server does not check sign-in or roles yet,
-            so this is not access control.
-          </div>
-        ) : null}
+
         <main key={pathname} className="ws-main">
           <Outlet />
         </main>
@@ -220,8 +215,7 @@ function DecisionChart({ dialogRef }: { dialogRef: Ref<HTMLDialogElement> }) {
           ))}
         </ul>
         <p className="muted">
-          Case status (open, locked, dismissed) is tracked apart from severity. In this demo the workspace comes from a demo email list in the browser. A
-          bank deployment needs verified sign-in, with roles and data scope checked on the server.
+          Case status (open, locked, dismissed) is tracked apart from severity. Your role comes from your account and the server checks it on every request.
         </p>
       </div>
     </dialog>

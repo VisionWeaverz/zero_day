@@ -20,7 +20,29 @@ def _path() -> Path | None:
     return Path(p) if p else None
 
 
+def _db():
+    from app import config
+
+    return config.DATABASE_URL
+
+
+def _ensure(conn) -> None:
+    from sqlalchemy import text
+
+    conn.execute(text("CREATE TABLE IF NOT EXISTS account_locks (user_id TEXT PRIMARY KEY, locked_at TIMESTAMPTZ NOT NULL, "
+                      "severity TEXT, automatic BOOLEAN NOT NULL DEFAULT false, manager_reason TEXT, "
+                      "employee_reason TEXT, payload JSONB NOT NULL)"))
+
+
 def load() -> dict[str, dict]:
+    if _db():  # Postgres when configured: locks are a real table there
+        from sqlalchemy import text
+
+        from app.store import database_engine
+
+        with database_engine(_db()).begin() as conn:
+            _ensure(conn)
+            return {r.user_id: r.payload for r in conn.execute(text("SELECT user_id, payload FROM account_locks"))}
     p = _path()
     with _lock:
         try:
@@ -30,6 +52,20 @@ def load() -> dict[str, dict]:
 
 
 def save(containment: dict[str, dict]) -> None:
+    if _db():
+        from sqlalchemy import text
+
+        from app.store import database_engine
+
+        with database_engine(_db()).begin() as conn:
+            _ensure(conn)
+            conn.execute(text("DELETE FROM account_locks"))
+            if containment:
+                conn.execute(text(
+                    "INSERT INTO account_locks VALUES (:u, :at, :sev, :auto, :mr, :er, CAST(:p AS JSONB))"),
+                    [dict(u=u, at=c["at"], sev=c.get("severity"), auto=bool(c.get("auto")), mr=c.get("manager_reason"),
+                          er=c.get("employee_reason"), p=json.dumps(c)) for u, c in containment.items()])
+        return
     p = _path()
     if not p:
         return
