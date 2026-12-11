@@ -11,8 +11,8 @@ export const SEVERITY_LABEL: Record<string, string> = {
 };
 
 export const SEVERITY_HELP: Record<string, string> = {
-  critical: "Act now: likely data theft in progress.",
-  high: "Look today: strong signs of misuse.",
+  critical: "Act now: likely data theft.",
+  high: "Check today: strong signs of misuse.",
   medium: "Review this week.",
   low: "For information.",
 };

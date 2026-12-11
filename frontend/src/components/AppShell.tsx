@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
 
 import { AlertBell } from "@/components/AlertBell";
+import { setViewMode, useViewMode, type ViewMode } from "@/lib/viewMode";
 
 const links = [
   { to: "/", label: "Today", icon: LayoutDashboard, match: (p: string) => p === "/" },
@@ -43,7 +44,10 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <AlertBell />
+          <div className="flex items-center gap-3">
+            <ViewSwitch />
+            <AlertBell />
+          </div>
         </div>
       </header>
       <main key={pathname} className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
@@ -52,6 +56,34 @@ export function AppShell() {
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-sm text-[var(--muted)] sm:px-6">
         All staff and customers shown are made up for this demonstration. Account locks are simulated.
       </footer>
+    </div>
+  );
+}
+
+/** Manager view: short story first. Analyst view: evidence and the work queue open by default. */
+function ViewSwitch() {
+  const mode = useViewMode();
+  const opts: [ViewMode, string][] = [
+    ["manager", "Manager"],
+    ["analyst", "Analyst"],
+  ];
+  return (
+    <div role="radiogroup" aria-label="View" className="inline-flex rounded-full bg-white/15 p-1">
+      {opts.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={mode === v}
+          onClick={() => setViewMode(v)}
+          className={clsx(
+            "h-8 cursor-pointer rounded-full px-3.5 text-sm font-bold transition-colors",
+            mode === v ? "bg-white text-[#0b5cc0]" : "text-white hover:bg-white/10",
+          )}
+        >
+          {label} <span className="hidden lg:inline">view</span>
+        </button>
+      ))}
     </div>
   );
 }

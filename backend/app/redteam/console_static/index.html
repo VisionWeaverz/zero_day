@@ -364,7 +364,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
     <div class="panel pbar">
       <button class="btn primary big" id="p-launch" type="button">▶ Start the attack</button>
       <button class="btn stop big hidden" id="p-stop" type="button">■ Stop</button>
-      <div class="muted" style="flex:1;min-width:240px;font-size:1.05rem">An AI plays a criminal inside a made-up bank and tries to steal customer files. ZeroLeak, on the bank's laptop, has to catch it.
+      <div class="muted" style="flex:1;min-width:240px;font-size:1.05rem">An AI plays a criminal and tries to steal customer files. ZeroLeak has to catch it.
         <a href="#" id="p-settings" style="color:var(--brand);font-weight:700">Change the settings</a></div>
       <div id="p-msg" style="flex-basis:100%"></div>
     </div>
@@ -409,7 +409,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
         <div class="panel kpi red"><div class="v" id="k-stolen">0</div><div class="l">Customer files that got out</div></div>
         <div class="panel kpi x"><div class="v" id="k-mb">0</div><div class="l">MB out before detection</div></div>
       </div>
-      <div class="panel feed" id="feed"><h2 style="font-size:1.3rem">What is happening, in plain words</h2><ol id="feed-list"></ol></div>
+      <div class="panel feed" id="feed"><h2 style="font-size:1.3rem">What is happening</h2><ol id="feed-list"></ol></div>
       <div id="rounds-box" style="display:flex;flex-direction:column;gap:18px"></div>
       <div class="panel chart hidden" id="chart-box">
         <div style="display:flex;align-items:baseline;gap:10px"><h2>Records stolen per round</h2><span class="small muted">lower is better for the bank</span></div>
@@ -619,10 +619,10 @@ function say(who, cls, html) {
   list.prepend(li);
   while (list.children.length > 8) list.lastChild.remove();
 }
-const ENTRY_PLAIN = { stolen_session: "with a stolen password, from another city", stolen_session_local: "with a stolen password, from the same city", insider: "as the employee themself" };
+const ENTRY_PLAIN = { stolen_session: "stolen password, other city", stolen_session_local: "stolen password, same city", insider: "the employee themself" };
 function planSentence(p) {
-  const out = p.exfil_channel === "none" ? "without sending anything out" : p.exfil_channel === "download" ? "and downloads them" : "and emails them out";
-  return `Uses a <b>${esc(roleLabel(p.target_role).toLowerCase())}</b>'s account ${ENTRY_PLAIN[p.entry] || ""}, opens <b>${fmt(p.records_per_day)} customer files a day</b> for ${p.duration_days} day${p.duration_days > 1 ? "s" : ""} ${out}.`;
+  const out = p.exfil_channel === "none" ? "sends nothing" : p.exfil_channel === "download" ? "downloads them" : "emails them out";
+  return `<b>${esc(roleLabel(p.target_role))}</b> · ${ENTRY_PLAIN[p.entry] || ""} · <b>${fmt(p.records_per_day)} files a day</b> · ${p.duration_days} day${p.duration_days > 1 ? "s" : ""} · ${out}`;
 }
 function setPresenter(on) {
   document.body.classList.toggle("presenter", on);
@@ -713,7 +713,7 @@ function handle(e) {
       $("run-sub").textContent = `Run ${e.run_id} · ${e.rounds} round${e.rounds > 1 ? "s" : ""} · attacker: ${e.attacker.backend}${e.attacker.model && e.attacker.backend === "ollama" ? " (" + e.attacker.model + ")" : ""} · defender: ${e.defender === "pipeline" ? "fixed rules (baseline)" : "ZeroLeak learning defender"}`;
       logLine(e.t, `Run ${e.run_id} started. It also shows on the bank's dashboard, Attack test page.`);
       $("feed-list").innerHTML = "";
-      say("Start", "", `The test begins: <b>${e.rounds} round${e.rounds > 1 ? "s" : ""}</b> of attacks against ${e.defender === "pipeline" ? "the old fixed rules" : "ZeroLeak"}.`);
+      say("Start", "", `Test started: <b>${e.rounds} round${e.rounds > 1 ? "s" : ""}</b> vs ${e.defender === "pipeline" ? "the old rules" : "ZeroLeak"}.`);
       break;
     case "round_started": {
       S.current = e.round;
@@ -736,8 +736,8 @@ function handle(e) {
       stateBadge(`Round ${e.round} of ${e.rounds}: ${e.mode === "ollama" ? "attacker thinking" : "planning"}`, "wait", true);
       logLine(e.t, `Round ${e.round}: preparing ${e.plans} attacks`);
       say("Attacker", "atk", e.lessons
-        ? `Round ${e.round}: the AI attacker studies what got it caught last time (${e.lessons.caught} of ${e.lessons.attacks}) and plans <b>${e.plans} new attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`
-        : `Round ${e.round}: the attacker prepares <b>${e.plans} attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`);
+        ? `Round ${e.round}: learning from last round, planning <b>${e.plans} new attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`
+        : `Round ${e.round}: planning <b>${e.plans} attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`);
       break;
     }
     case "plan_started": {
@@ -798,7 +798,7 @@ function handle(e) {
       if (e.source === "ollama") c.el.querySelector("[data-body]").insertAdjacentHTML("afterbegin", `<div class="small" style="color:var(--ok);font-weight:700">✓ Thought it through${secs}, plan checked against the limits</div>`);
       proc("check", `${e.index + 1} of ${e.of} plans ready`, { done: e.index + 1 === e.of });
       if (e.index + 1 === e.of) procDetail("write", `${e.of} plan${e.of > 1 ? "s" : ""} written`);
-      say("Attacker", "atk", `Attack ${e.index + 1} planned. ${planSentence(p)}`);
+      say("Attacker", "atk", `Attack ${e.index + 1}: ${planSentence(p)}`);
       logLine(e.t, `Round ${e.round} attack ${e.index + 1}: ${p.name} (${roleLabel(p.target_role)}, ${ENTRY_SHORT[p.entry]}, ${p.records_per_day}/day)`);
       break;
     }
@@ -816,7 +816,7 @@ function handle(e) {
       R.el.querySelector("[data-sum]").textContent = `Sent ${e.plans} plans to the bank server…`;
       stateBadge(`Round ${e.round}: ZeroLeak is judging`, "sent", true);
       logLine(e.t, `Round ${e.round}: sent ${e.plans} plans to the bank server`);
-      say("Bank", "bank", `The attacks reach the bank. ZeroLeak checks every login, every customer file opened and every email<span class="dots"></span>`);
+      say("Bank", "bank", `ZeroLeak is checking every login, file and email<span class="dots"></span>`);
       break;
     }
     case "round_result": roundResult(e); break;
@@ -829,7 +829,7 @@ function handle(e) {
       break;
     case "done":
       stateBadge("Finished", "caught"); logLine(e.t, "Run finished.");
-      say("Result", S.totals.caught === S.totals.sent ? "good" : "bad", `Finished. ZeroLeak caught <b>${fmt(S.totals.caught)} of ${fmt(S.totals.sent)}</b> attacks. The full results are on the bank's dashboard, under “Does it work?”.`);
+      say("Result", S.totals.caught === S.totals.sent ? "good" : "bad", `Done. ZeroLeak caught <b>${fmt(S.totals.caught)} of ${fmt(S.totals.sent)}</b>. Full results: bank dashboard, “Does it work?”.`);
       break;
     case "finished":
       setRunning(false);
@@ -869,11 +869,11 @@ function roundResult(e) {
   e.scenarios.forEach((sc, i) => {
     const f = fbById[sc.scenario_id] || {};
     const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
-    if (f.detected && !(opened > 0 && stolen >= opened)) say("ZeroLeak", "good", `Attack ${i + 1} <b>caught</b>. Only <b>${fmt(stolen)} of ${fmt(opened)}</b> customer files got out before ZeroLeak stopped it.`);
-    else if (f.detected) say("ZeroLeak", "bad", `Attack ${i + 1} caught <b>too late</b>: all ${fmt(opened)} customer files were already taken. ZeroLeak will learn from this.`);
-    else say("ZeroLeak", "bad", `Attack ${i + 1} <b>got through</b>: ${fmt(opened)} customer files taken. ZeroLeak will study it and tighten its checks.`);
+    if (f.detected && !(opened > 0 && stolen >= opened)) say("ZeroLeak", "good", `Attack ${i + 1} <b>caught</b>. ${fmt(stolen)} of ${fmt(opened)} files got out.`);
+    else if (f.detected) say("ZeroLeak", "bad", `Attack ${i + 1} caught <b>too late</b>. All ${fmt(opened)} files got out.`);
+    else say("ZeroLeak", "bad", `Attack ${i + 1} <b>got through</b>. ${fmt(opened)} files taken.`);
   });
-  say("Result", row.detected === row.scenarios ? "good" : "", `Round ${e.round}: <b>${row.detected} of ${row.scenarios}</b> attacks caught.${row.defender_policy_changes ? ` ZeroLeak tightened ${row.defender_policy_changes} check${row.defender_policy_changes === 1 ? "" : "s"} for next round.` : ""}`);
+  say("Result", row.detected === row.scenarios ? "good" : "", `Round ${e.round}: <b>${row.detected} of ${row.scenarios}</b> caught.${row.defender_policy_changes ? ` ${row.defender_policy_changes} check${row.defender_policy_changes === 1 ? "" : "s"} tightened.` : ""}`);
   logLine(e.t, `Round ${e.round}: ${row.detected}/${row.scenarios} caught, ${row.records_stolen_before_detection} records stolen before detection (${e.seconds}s)`);
   const total = S.info ? S.info.rounds : e.round;
   stateBadge(e.round < total ? `Round ${e.round} done` : "Finishing…", "sent", e.round < total);

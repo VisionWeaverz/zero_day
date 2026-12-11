@@ -5,13 +5,13 @@ import { Link } from "react-router-dom";
 
 import { C, LineChart } from "@/components/Charts";
 import { PageHeader } from "@/components/PageHeader";
-import { getRedTeamRuns, type RedTeamRun } from "@/lib/api";
+import { getRedTeamRun, getRedTeamRuns, type RedTeamRun } from "@/lib/api";
+import { limitLabel } from "@/lib/labels";
+import { useViewMode } from "@/lib/viewMode";
 
 const n = (v: number) => v.toLocaleString();
 
-const WHAT =
-  "A second laptop runs an AI that plays a criminal inside a made-up bank. It tries again and again to steal customer files, " +
-  "and learns from every failure. ZeroLeak has to catch it. No real data is used.";
+const WHAT = "An AI plays a criminal in a made-up bank and keeps trying to steal customer files. ZeroLeak has to catch it. No real data.";
 
 function newest(items: RedTeamRun[], kind: "learning" | "pipeline") {
   return items
@@ -35,6 +35,8 @@ export function ProofPage() {
   const items = runs.data?.items ?? [];
   const zl = newest(items, "learning");
   const old = newest(items, "pipeline");
+  const mode = useViewMode();
+  const detail = useQuery({ queryKey: ["redteam-run", zl?.run_id], queryFn: () => getRedTeamRun(zl!.run_id), enabled: !!zl && mode === "analyst" });
 
   if (runs.isLoading) return <p className="muted">Loading…</p>;
 
@@ -69,11 +71,11 @@ export function ProofPage() {
         takeaway={
           <>
             <strong>
-              The AI attacker tried {n(t.tried)} ways to steal customer files. ZeroLeak stopped {n(t.stopped)}.
+              The AI attacker tried {n(t.tried)} times. ZeroLeak stopped {n(t.stopped)}.
             </strong>{" "}
             {fell
-              ? `Each round it learned from what it missed, so files taken before it raised the alarm fell from ${n(t.first.records_stolen_before_detection)} to ${n(t.last.records_stolen_before_detection)}.`
-              : `${n(t.last.records_stolen_before_detection)} files were taken before it raised the alarm in the latest round.`}
+              ? `Files lost fell from ${n(t.first.records_stolen_before_detection)} to ${n(t.last.records_stolen_before_detection)}.`
+              : `${n(t.last.records_stolen_before_detection)} files lost in the last round.`}
           </>
         }
         tone={t.stopped >= t.tried / 2 ? "good" : "bad"}
@@ -81,10 +83,10 @@ export function ProofPage() {
 
       <section aria-label="The story in three steps" className="grid gap-4 md:grid-cols-3">
         <StoryCard n={1} icon={<Crosshair className="h-6 w-6" aria-hidden="true" />} tone="var(--critical)" big={n(t.tried)} title="attacks tried">
-          Over {zl.rounds.length} {zl.rounds.length === 1 ? "round" : "rounds"}, each one planned by the AI attacker to slip past the checks.
+          {zl.rounds.length} {zl.rounds.length === 1 ? "round" : "rounds"}, planned by the AI.
         </StoryCard>
         <StoryCard n={2} icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />} tone="var(--ok)" big={n(t.stopped)} title="stopped by ZeroLeak">
-          {t.last.detected === t.last.scenarios ? `In the last round it caught every one of the ${t.last.scenarios} attacks.` : `In the last round it caught ${t.last.detected} of ${t.last.scenarios}.`}
+          {t.last.detected === t.last.scenarios ? `Last round: all ${t.last.scenarios} caught.` : `Last round: ${t.last.detected} of ${t.last.scenarios} caught.`}
         </StoryCard>
         <StoryCard
           n={3}
@@ -93,14 +95,14 @@ export function ProofPage() {
           big={fell ? `${pct(t.first.records_stolen_before_detection, t.last.records_stolen_before_detection)}% less` : n(t.last.records_stolen_before_detection)}
           title={fell ? "data lost, first round to last" : "files taken before the alarm"}
         >
-          {fell ? "Because ZeroLeak tightens its own checks after every attack it misses." : "Run more rounds to see ZeroLeak learn."}
+          {fell ? "It tightens its checks after each miss." : "Run more rounds to see it learn."}
         </StoryCard>
       </section>
 
       {multi ? (
         <section className="panel p-5">
           <h2>Customer files lost, round by round</h2>
-          <p className="muted mb-3">Lower is better. Each round the attacker tries again; each round ZeroLeak learns.</p>
+          <p className="muted mb-3">Lower is better.</p>
           <LineChart
             labels={zl.rounds.map((r) => `Round ${r.round}`)}
             yMax={Math.ceil((Math.max(100, ...zl.rounds.map((r) => Math.max(r.records_stolen_before_detection, r.records_stolen_undetected))) * 1.1) / 500) * 500}
@@ -132,10 +134,72 @@ export function ProofPage() {
         </section>
       ) : null}
 
+      {mode === "analyst" ? <RoundTable run={detail.data ?? zl} /> : null}
+
       <NextSteps />
     </div>
   );
 }
+
+function RoundTable({ run }: { run: RedTeamRun }) {
+  const changes = run.defender_state?.changelog ?? [];
+  return (
+    <section className="space-y-3" aria-label="Round by round">
+      <h2 className="text-xl">Round by round</h2>
+      <div className="panel overflow-x-auto">
+        <table className="table text-sm">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Caught</th>
+              <th className="text-right">Files before alarm</th>
+              <th className="text-right">Never caught</th>
+              <th className="text-right">AI woke up</th>
+              <th className="text-right">Checks tightened</th>
+              <th>Best attack</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.rounds.map((r) => (
+              <tr key={r.round}>
+                <td>{r.round}</td>
+                <td>
+                  {r.detected}/{r.scenarios}
+                </td>
+                <td className="text-right tabular-nums">{n(r.records_stolen_before_detection)}</td>
+                <td className="text-right tabular-nums">{n(r.records_stolen_undetected)}</td>
+                <td className="text-right tabular-nums">{r.defender_ai_wakeup_pct != null ? `${r.defender_ai_wakeup_pct}%` : "–"}</td>
+                <td className="text-right tabular-nums">{r.defender_policy_changes ?? "–"}</td>
+                <td className="mono text-xs">{r.best_plan || "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {changes.some((c) => c.accepted.length) ? (
+        <div className="panel p-4 text-sm">
+          <h3 className="mb-2 font-semibold">What ZeroLeak changed</h3>
+          <ul className="space-y-1">
+            {changes
+              .filter((c) => c.accepted.length)
+              .map((c) => (
+                <li key={c.round}>
+                  <span className="font-semibold">After round {c.round}:</span>{" "}
+                  {c.accepted.map((x) => `${limitLabel(x.param)} ${fmtNum(x.old)} → ${fmtNum(x.new)}`).join(" · ")}
+                  {c.fp_holdout != null ? <span className="muted"> (false alarms {c.fp_holdout}{c.fp_budget != null ? ` / budget ${c.fp_budget}` : ""})</span> : null}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
+      <Link to="/proof/results" className="btn">
+        Full results, missed attacks and the work check <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
+const fmtNum = (v: number | undefined) => (v == null ? "–" : Number.isInteger(v) ? v.toLocaleString() : String(Number(v.toFixed(2))));
 
 function pct(a: number, b: number) {
   return a > 0 ? Math.round(((a - b) / a) * 100) : 0;
@@ -188,7 +252,7 @@ function NextSteps() {
         <PlayCircle className="h-10 w-10 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div className="flex-1">
           <div className="text-lg font-semibold">Watch one attack being caught</div>
-          <div className="muted">A one-minute replay: normal work, then a stolen password, then ZeroLeak locks the account.</div>
+          <div className="muted">One minute: normal work, a stolen password, then the lock.</div>
         </div>
         <ArrowRight className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
       </Link>
@@ -196,7 +260,7 @@ function NextSteps() {
         <ShieldCheck className="h-10 w-10 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div className="flex-1">
           <div className="text-lg font-semibold">Full test results and the work check</div>
-          <div className="muted">Every round, what ZeroLeak learned, and a live test of blocking files without approved work.</div>
+          <div className="muted">Every round, what ZeroLeak learned, and the work check.</div>
         </div>
         <ArrowRight className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
       </Link>

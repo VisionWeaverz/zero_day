@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { CaseCard } from "@/components/CaseCard";
+import { CaseQueue } from "@/components/CaseQueue";
+import { useViewMode } from "@/lib/viewMode";
 import { FilterChip } from "@/components/FilterChip";
 import { PageHeader } from "@/components/PageHeader";
 import { getAlerts, getOverview } from "@/lib/api";
@@ -11,6 +13,7 @@ const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
 
 /** Every case, one sentence each. Open ones first. */
 export function CasesPage() {
+  const mode = useViewMode();
   const [show, setShow] = useState<"open" | "handled" | "all">("open");
   const all = useQuery({ queryKey: ["alerts", {}], queryFn: () => getAlerts(), refetchInterval: 15_000 });
   const ov = useQuery({ queryKey: ["overview"], queryFn: getOverview });
@@ -24,7 +27,7 @@ export function CasesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Cases"
-        what="A case is one person whose use of customer files looked like theft. Each one is told in a sentence; open it to see the full story and what to do."
+        what="A case is one person whose use of customer files looked like theft. Open one to see what happened and what to do."
         takeaway={
           all.data ? (
             open.length ? (
@@ -40,7 +43,8 @@ export function CasesPage() {
         }
         tone={open.length ? "bad" : "good"}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      {mode === "analyst" ? <CaseQueue items={items} risk={risky} /> : null}
+      <div className={mode === "analyst" ? "hidden" : "flex flex-wrap items-center gap-2"}>
         <FilterChip label="Needs action" count={open.length} active={show === "open"} onClick={() => setShow("open")} />
         <FilterChip label="Handled" count={handled.length} active={show === "handled"} onClick={() => setShow("handled")} />
         <FilterChip label="All" count={items.length} active={show === "all"} onClick={() => setShow("all")} />
@@ -48,7 +52,7 @@ export function CasesPage() {
           See every staff member →
         </Link>
       </div>
-      <div className="space-y-3">
+      <div className={mode === "analyst" ? "hidden" : "space-y-3"}>
         {rows.map((a) => {
           const r = risky.get(a.user_id);
           return <CaseCard key={a.alert_id} a={a} risk={r} person={r} />;

@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { AnalystDetails } from "@/components/AnalystDetails";
 import { BarChart, C, LineChart } from "@/components/Charts";
 import { CaseCard } from "@/components/CaseCard";
+import { CaseQueue } from "@/components/CaseQueue";
+import { useViewMode } from "@/lib/viewMode";
 import { PageHeader } from "@/components/PageHeader";
 import { getAlerts, getOverview, getRedTeamRuns, rerunPipeline, STAGE_LABEL, type RedTeamRun } from "@/lib/api";
 
@@ -13,6 +15,7 @@ const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
 /** Home: is my bank safe right now, and what needs me? */
 export function TodayPage() {
   const qc = useQueryClient();
+  const mode = useViewMode();
   const q = useQuery({ queryKey: ["overview"], queryFn: getOverview, refetchInterval: 15_000 });
   const alerts = useQuery({ queryKey: ["alerts", {}], queryFn: () => getAlerts(), refetchInterval: 15_000 });
   const runs = useQuery({ queryKey: ["redteam-runs"], queryFn: getRedTeamRuns, refetchInterval: 15_000 });
@@ -29,8 +32,8 @@ export function TodayPage() {
 
   const status =
     open.length > 0
-      ? { tone: "bad" as const, text: <><strong>{open.length === 1 ? "1 case needs" : `${open.length} cases need`} you today.</strong> Each one is described below in one sentence, with the button to stop it.</> }
-      : { tone: "good" as const, text: <><strong>All clear.</strong> No one is taking customer data right now. ZeroLeak keeps watching every action in the background.</> };
+      ? { tone: "bad" as const, text: <><strong>{open.length === 1 ? "1 case needs" : `${open.length} cases need`} you today.</strong> Lock the account first, then read what happened.</> }
+      : { tone: "good" as const, text: <><strong>All clear.</strong> No one is taking customer data right now.</> };
 
   const last = latestLearning(runs.data?.items);
 
@@ -38,12 +41,19 @@ export function TodayPage() {
     <div className="space-y-8">
       <PageHeader
         title={open.length ? "Your bank needs attention" : "Your bank is safe right now"}
-        what={`ZeroLeak watches how ${k.employees} staff use customer files and warns you, in plain words, when someone looks like they are taking them.`}
+        what={`ZeroLeak watches how ${k.employees} staff use customer files and warns you when someone starts taking them.`}
         takeaway={status.text}
         tone={status.tone}
       />
 
-      {open.length ? (
+      {mode === "analyst" ? (
+        <section aria-label="Case queue" className="space-y-2">
+          <h2 className="text-xl">Case queue</h2>
+          <CaseQueue items={items} risk={risky} />
+        </section>
+      ) : null}
+
+      {mode === "manager" && open.length ? (
         <section aria-label="Cases that need you" className="space-y-3">
           <h2 className="text-xl">Needs you today</h2>
           {open.map((a) => {
@@ -54,8 +64,8 @@ export function TodayPage() {
       ) : null}
 
       <section aria-label="This month in numbers" className="grid gap-3 sm:grid-cols-3">
-        <BigNumber value={k.employees} label="staff watched, every action" />
-        <BigNumber value={k.records_at_risk.toLocaleString()} label="customer files opened with no work reason in the last 30 days" tone="var(--critical)" />
+        <BigNumber value={k.employees} label={mode === "analyst" ? `staff · ${k.events.toLocaleString()} events checked` : "staff watched, every action"} />
+        <BigNumber value={k.records_at_risk.toLocaleString()} label={mode === "analyst" ? `files opened with no work reason, 30 days · ${k.canary_hits} trap file hits` : "files opened with no work reason, last 30 days"} tone="var(--critical)" />
         <BigNumber value={k.contained} label={k.contained === 1 ? "account locked to stop a leak" : "accounts locked to stop a leak"} tone="var(--ok)" />
       </section>
 
@@ -65,7 +75,7 @@ export function TodayPage() {
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-[var(--accent)]">Does it work? We attacked ourselves.</div>
             <div className="text-lg">
-              An AI attacker tried <strong>{last.tried}</strong> ways to steal customer files. ZeroLeak stopped <strong>{last.stopped}</strong>{last.improved ? ", and let less data out each round" : ""}.
+              An AI attacker tried <strong>{last.tried}</strong> times. ZeroLeak stopped <strong>{last.stopped}</strong>{last.improved ? " and lost less each round" : ""}.
             </div>
           </div>
           <span className="btn btn-primary">
@@ -74,7 +84,7 @@ export function TodayPage() {
         </Link>
       ) : null}
 
-      {handled.length ? (
+      {mode === "manager" && handled.length ? (
         <section aria-label="Already handled" className="space-y-2">
           <h2 className="text-xl">Already handled or stopped</h2>
           {handled.map((a) => {
@@ -90,7 +100,7 @@ export function TodayPage() {
         </Link>
       </p>
 
-      <AnalystDetails>
+      <AnalystDetails open={mode === "analyst"} title={mode === "analyst" ? "Trends and data source" : undefined}>
         <div className="grid gap-4 lg:grid-cols-5">
           <section className="lg:col-span-3">
             <h3 className="mb-2 font-semibold">Risk across the bank, day by day</h3>

@@ -7,17 +7,23 @@ import { Link, useParams } from "react-router-dom";
 import { AnalystDetails } from "@/components/AnalystDetails";
 import { AttackChainGraph } from "@/components/AttackChainGraph";
 import { InfoTip } from "@/components/InfoTip";
-import { PersonCell } from "@/components/PersonCell";
 import { riskColor } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
 import { containEmployee, getAlert, getEmployee, STAGE_LABEL, STAGES } from "@/lib/api";
-import { headline, niceDay, steps, URGENCY, type Step as StoryStep } from "@/lib/story";
+import { facts, niceDay, personName, personRole, steps, URGENCY, type Step as StoryStep } from "@/lib/story";
+import { useViewMode } from "@/lib/viewMode";
+import { Facts } from "@/components/CaseCard";
+import { TabStrip } from "@/components/TabStrip";
+import { useState } from "react";
+import { eventLabel } from "@/lib/labels";
+import type { EmployeeDetail } from "@/lib/api";
 import { ALERT_KIND_LABEL, plainTitle, SEVERITY_HELP } from "@/lib/labels";
 
 export function AlertDetailPage() {
   const { alertId = "" } = useParams();
   const qc = useQueryClient();
+  const mode = useViewMode();
   const q = useQuery({ queryKey: ["alert", alertId], queryFn: () => getAlert(alertId) });
   const userId = q.data?.alert.user_id;
   const person = useQuery({ queryKey: ["employee", userId], queryFn: () => getEmployee(userId!), enabled: !!userId && q.data?.alert.kind !== "workgate_hold", retry: false });
@@ -43,13 +49,17 @@ export function AlertDetailPage() {
             <SeverityBadge severity={a.severity} />
             <span className="font-semibold">{containment ? "Handled" : URGENCY[a.severity]}</span>
           </div>
-          <h1 className="mt-2 !text-[1.75rem] leading-snug">{headline(a, risk, employee)}</h1>
+          <h1 className="mt-2 !text-[2rem] leading-snug">
+            {a.kind === "workgate_hold" ? "Blocked: files asked for without approved work" : personName(employee)}
+            {a.kind !== "workgate_hold" ? <span className="text-[1.15rem] font-normal text-[var(--muted)]"> ({personRole(employee)})</span> : null}
+          </h1>
+          <div className="mt-3">
+            <Facts items={facts(a, risk, person.data?.recent_events)} big onBlue />
+          </div>
           {a.kind !== "workgate_hold" ? (
-            <div className="mt-3">
-              <Link to={`/staff/${a.user_id}`} className="inline-block rounded-lg hover:bg-white/10">
-                <PersonCell p={employee} />
-              </Link>
-            </div>
+            <Link to={`/staff/${a.user_id}`} className="mt-3 inline-block text-sm font-semibold text-[var(--muted)] hover:text-white">
+              See this person's 30 days →
+            </Link>
           ) : null}
         </div>
         <div className="panel flex items-center gap-5 px-5 py-4">
@@ -79,11 +89,11 @@ export function AlertDetailPage() {
       <div role="note" className={`takeaway relative !-mt-12 ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
         {containment ? (
           <>
-            <strong>Handled: the account is locked,</strong> so nothing more can leave through it. Finish the steps below.
+            <strong>Handled.</strong> The account is locked. Finish the steps below.
           </>
         ) : (
           <>
-            <strong>{SEVERITY_HELP[a.severity]}</strong> {a.kind === "workgate_hold" ? "No files left the system; this is a record of the attempt." : "Below: what happened, step by step, and what to do."}
+            <strong>{SEVERITY_HELP[a.severity]}</strong> {a.kind === "workgate_hold" ? "No files left. This is a record of the attempt." : "Lock the account, then tell your security team."}
           </>
         )}
       </div>
@@ -100,19 +110,19 @@ export function AlertDetailPage() {
         <ol className="space-y-3">
           <Step n={1} done={!!containment}>
             {containment ? (
-              <>The account is locked, so no more data can leave through it.</>
+              <>Account locked. Nothing more can leave.</>
             ) : (
               <>
-                <strong>Lock the account</strong> with the red button above. This stops more data leaving while you check. You can unlock it later.
+                <strong>Lock the account</strong> (red button above). You can unlock it later.
               </>
             )}
           </Step>
           <Step n={2}>
-            <strong>Tell your information security or compliance team</strong> and share this page. Don't confront the employee yourself; let that team lead.
+            <strong>Tell your security team.</strong> Share this page. Don't confront the employee.
           </Step>
           {report.deadlines.length ? (
             <Step n={3}>
-              <strong>Report it in time:</strong>{" "}
+              <strong>Report by:</strong>{" "}
               {report.deadlines.map((d, i) => (
                 <span key={d.body}>
                   {i ? "; " : ""}
@@ -126,8 +136,11 @@ export function AlertDetailPage() {
       </section>
       </div>
 
-      <AnalystDetails>
-
+      <Evidence
+        analyst={mode === "analyst"}
+        tabs={{
+          evidence: (
+            <div className="space-y-5">
       <section className="panel p-5">
         <h2 className="mb-1">Which steps of a data theft we saw</h2>
         <p className="muted mb-3 text-sm">A typical theft goes left to right. Highlighted steps happened here.</p>
@@ -182,13 +195,15 @@ export function AlertDetailPage() {
           </ul>
         </section>
       </div>
-
+            </div>
+          ),
+          graph: (
+            <div className="space-y-5">
       <section className="panel p-5">
         <h2 className="mb-1">How it unfolded</h2>
         <p className="muted mb-3 text-sm">From the login on the left to where the data went on the right. Red boxes are the risky steps.</p>
         <AttackChainGraph nodes={graph.nodes} edges={graph.edges} />
       </section>
-
       {containment ? (
         <section className="panel p-5">
           <h2 className="mb-3">What was done to stop it</h2>
@@ -201,7 +216,11 @@ export function AlertDetailPage() {
           </ul>
         </section>
       ) : null}
-
+            </div>
+          ),
+          raw: <RawEvents events={(person.data?.recent_events ?? []).filter((e) => e.ts.startsWith(a.day))} />,
+          report: (
+            <div className="space-y-5">
       <section className="panel p-5">
         <h2 className="mb-3">Reporting deadlines</h2>
         <div className="grid gap-3 md:grid-cols-2">
@@ -217,7 +236,6 @@ export function AlertDetailPage() {
           ))}
         </div>
       </section>
-
         <div>
           <h3 className="mb-2 font-semibold">Draft incident report</h3>
           <pre className="whitespace-pre-wrap rounded-lg bg-[var(--panel-2)] p-3 text-sm">{report.summary}</pre>
@@ -252,7 +270,72 @@ export function AlertDetailPage() {
         <p className="text-sm">
           {plainTitle(a.title)} · {ALERT_KIND_LABEL[a.kind] ?? a.kind} · day {a.day} · ML anomaly score {a.ml_score} · alert id <span className="mono">{a.alert_id}</span> · techniques {a.mitre.join(", ") || "none"}
         </p>
-      </AnalystDetails>
+            </div>
+          ),
+        }}
+      />
+    </div>
+  );
+}
+
+const TABS = [
+  { id: "evidence", label: "Evidence" },
+  { id: "graph", label: "Graph" },
+  { id: "raw", label: "Raw events" },
+  { id: "report", label: "Report" },
+];
+
+/** Evidence tabs: open in Analyst view, folded under "Details for analysts" in Manager view. */
+function Evidence({ analyst, tabs }: { analyst: boolean; tabs: Record<string, ReactNode> }) {
+  const [tab, setTab] = useState("evidence");
+  const body = (
+    <div className="space-y-4">
+      <TabStrip tabs={TABS} value={tab} onChange={setTab} ariaLabel="Evidence" />
+      <div role="tabpanel">{tabs[tab]}</div>
+    </div>
+  );
+  if (!analyst) return <AnalystDetails title="Details for analysts: evidence, graph, raw events, report">{body}</AnalystDetails>;
+  return (
+    <section className="space-y-3" aria-label="Evidence for analysts">
+      <h2 className="text-xl">Evidence</h2>
+      {body}
+    </section>
+  );
+}
+
+function RawEvents({ events }: { events: EmployeeDetail["recent_events"] }) {
+  if (!events.length) return <p className="muted panel p-4">No raw events for this day in the recent log.</p>;
+  return (
+    <div className="panel overflow-x-auto">
+      <table className="table text-sm">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Action</th>
+            <th>Device</th>
+            <th>City</th>
+            <th>Customer</th>
+            <th>To / file</th>
+            <th>Flags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.map((e, i) => (
+            <tr key={i}>
+              <td className="mono whitespace-nowrap">{e.ts.slice(11, 19)}</td>
+              <td>{e.event_type === "archive_create" ? "Made a zip file" : eventLabel(e.event_type)}</td>
+              <td className="mono text-xs">{e.device}</td>
+              <td>{e.city}</td>
+              <td className="mono text-xs">{e.customer_id ?? "–"}</td>
+              <td className="mono text-xs">{[e.recipient, e.attachment].filter(Boolean).join(" · ") || "–"}{e.bytes >= 50_000 ? ` (${(e.bytes / 1e6).toFixed(1)} MB)` : ""}</td>
+              <td className="text-xs">
+                {[!e.linked && e.event_type === "record_access" && "no work reason", e.canary && "trap file", e.off_hours && "out of hours", e.new_device && "new device"].filter(Boolean).join(", ") || "–"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted px-3 pb-3 text-xs">Shows the most recent events in the log for this day ({events.length}).</p>
     </div>
   );
 }
