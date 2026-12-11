@@ -1,3 +1,4 @@
+import { HeroBand } from "@/components/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, ShieldOff } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,11 +29,12 @@ export function AlertDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/alerts" className="text-sm font-semibold text-[var(--accent)]">
+      <HeroBand>
+      <Link to="/alerts" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
         ← All alerts
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={a.severity} />
@@ -40,14 +42,14 @@ export function AlertDetailPage() {
               {a.day} · {ALERT_KIND_LABEL[a.kind] ?? a.kind}
             </span>
           </div>
-          <h1 className="mt-2">{plainTitle(a.title)}</h1>
+          <h1 className="mt-2 !text-[1.9rem] leading-tight">{plainTitle(a.title)}</h1>
           <div className="mt-3">
-            <Link to={`/employees/${a.user_id}`} className="inline-block rounded-lg hover:bg-[var(--panel-2)]">
+            <Link to={`/employees/${a.user_id}`} className="inline-block rounded-lg hover:bg-white/10">
               <PersonCell p={employee} />
             </Link>
           </div>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="panel flex items-center gap-5 px-5 py-4">
           <div className="text-right">
             <div className="muted flex items-center justify-end gap-1 text-sm font-medium">
               Risk score
@@ -69,8 +71,9 @@ export function AlertDetailPage() {
           )}
         </div>
       </div>
+      </HeroBand>
 
-      <div role="note" className={`takeaway ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
+      <div role="note" className={`takeaway relative !-mt-12 ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
         {containment ? (
           <>
             <strong>Handled: the account is locked.</strong> Finish the steps below, then review what we saw.
@@ -246,7 +249,7 @@ function Step({ n, done, children }: { n: number; done?: boolean; children: Reac
   return (
     <li className="flex items-start gap-3">
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-[var(--ok)] text-[var(--brand)]" : "bg-[var(--highlight)] text-[var(--brand)]"}`}
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-[var(--ok)] text-white" : "bg-[var(--accent)] text-white"}`}
         aria-hidden="true"
       >
         {done ? "✓" : n}

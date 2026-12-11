@@ -24,7 +24,7 @@ export function InfoTip({ text, label = "What does this mean?" }: { text: string
         <span
           id={id}
           role="tooltip"
-          className="absolute left-1/2 top-7 z-50 w-64 -translate-x-1/2 rounded-lg border border-[var(--border-strong)] bg-[var(--brand)] px-3 py-2 text-left text-sm font-normal normal-case leading-snug tracking-normal text-[var(--foreground)] shadow-lg"
+          className="absolute left-1/2 top-7 z-50 w-64 -translate-x-1/2 rounded-lg border border-[var(--border-strong)] bg-[#101921] px-3 py-2 text-left text-sm font-normal normal-case leading-snug tracking-normal text-white shadow-lg"
         >
           {text}
         </span>

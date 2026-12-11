@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AnalystDetails } from "@/components/AnalystDetails";
@@ -322,7 +322,7 @@ function Comparison({ current, other }: { current: RedTeamRun; other: RedTeamRun
       <h2>ZeroLeak compared with the old system</h2>
       <p className="muted mb-3 text-sm">The same kind of test attacker, run against each one.</p>
       <div className="overflow-x-auto">
-        <table className="table">
+        <table className="table table-compare">
           <thead>
             <tr>
               <th>System</th>
@@ -335,6 +335,11 @@ function Comparison({ current, other }: { current: RedTeamRun; other: RedTeamRun
             {rows.map((x, i) => (
               <tr key={x.label} className={i === 0 ? "font-semibold" : ""}>
                 <td>
+                  {i === 0 ? (
+                    <CheckCircle2 className="mr-1.5 inline h-5 w-5 align-[-4px] text-[var(--accent)]" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="mr-1.5 inline h-5 w-5 align-[-4px] text-[var(--muted)]" aria-hidden="true" />
+                  )}
                   {x.label} <span className="muted font-normal">· {x.rounds} rounds</span>
                 </td>
                 <td>{x.stopped}</td>

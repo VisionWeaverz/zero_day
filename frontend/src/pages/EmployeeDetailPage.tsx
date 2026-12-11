@@ -1,3 +1,4 @@
+import { HeroBand } from "@/components/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -32,11 +33,12 @@ export function EmployeeDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/employees" className="text-sm font-semibold text-[var(--accent)]">
+      <HeroBand>
+      <Link to="/employees" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
         ← All staff
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="text-lg">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="text-2xl [&_.text-sm]:text-base">
           <PersonCell p={d.employee} />
           <div className="muted mt-1 text-sm">
             Usually works from <span className="mono">{d.employee.usual_device}</span> in {d.employee.home_city}
@@ -52,8 +54,9 @@ export function EmployeeDetailPage() {
           </button>
         )}
       </div>
+      </HeroBand>
 
-      <div role="note" className={`takeaway ${d.max_severity === "critical" ? "takeaway-bad" : !d.max_severity ? "takeaway-good" : ""}`}>
+      <div role="note" className={`takeaway relative !-mt-12 ${d.max_severity === "critical" ? "takeaway-bad" : !d.max_severity ? "takeaway-good" : ""}`}>
         {d.max_severity ? (
           <>
             <strong>{SEVERITY_HELP[d.max_severity]}</strong> {d.alerts.length} {d.alerts.length === 1 ? "alert" : "alerts"} in 30 days;{" "}
