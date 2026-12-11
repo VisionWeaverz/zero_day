@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from app import config
 from app.redteam import loop
 from app.redteam.attacker import History
-from app.redteam.contract import CONTRACT_VERSION, Scenario
+from app.redteam.contract import CONTRACT_VERSION, Scenario, timeline
 from app.redteam.defender import PipelineDefender
 from app.redteam.plan import compile_plan, validate_plan
 
@@ -106,6 +106,7 @@ class RoundIn(BaseModel):
     plans: list[PlanIn] = Field(default_factory=list, max_length=MAX_PLANS_PER_ROUND)
     scenarios: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_PLANS_PER_ROUND)
     include_events: bool = False
+    include_timeline: bool = False  # compact steps per attack (attacker console), see contract.timeline
 
 
 def _state(defender) -> dict[str, Any] | None:
@@ -199,8 +200,11 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
     log.info("red-team run %s round %d: %d/%d caught", run_id, body.round, m.detected, m.scenarios)
 
     out_sc = []
+    fb_by_id = {f.scenario_id: f for f in fb}
     for s in scenarios:
         d = s.to_dict()
+        if body.include_timeline:
+            d["timeline"] = timeline(s, fb_by_id.get(s.scenario_id))
         if not body.include_events:
             d["events"] = []
             d["event_count"] = len(s.events)

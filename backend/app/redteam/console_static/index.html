@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ZeroLeak · Attacker console</title>
+<meta name="theme-color" content="#8e1b2b" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<!-- Falls back to the system font when offline. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:wght@500;600;700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+/*
+ * Same light layout, cards and type as the ZeroLeak dashboard, with a crimson band instead of the
+ * blue one, so nobody mistakes the attacker laptop for the bank's screen.
+ */
+:root {
+  --background: #f4eff0;
+  --panel: #fbf9f9;
+  --panel-2: #f5f0f1;
+  --foreground: #1b1214;
+  --muted: #5d4c50;
+  --border: #e8dcdf;
+  --border-strong: #d3c1c5;
+  --brand: #8e1b2b;
+  --brand-dark: #5e0f1c;
+  --brand-soft: #f8e6e9;
+  --on-brand: #ffffff;
+  --shadow: 0 12px 28px rgba(94, 15, 28, 0.08);
+  --critical: #c62828;
+  --critical-soft: #fbe9e9;
+  --medium: #8a5a00;
+  --medium-soft: #fbf3dc;
+  --ok: #137333;
+  --ok-soft: #e4f4e9;
+  --defender: #0b5cc0;
+  --defender-soft: #e3edfb;
+  --ring: #8e1b2b;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); color: var(--foreground); }
+body {
+  font-family: "Mulish", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh;
+}
+h1, h2, h3 { font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif; margin: 0; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+h3 { font-size: 0.95rem; font-weight: 600; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+.small { font-size: 0.85rem; }
+.hidden { display: none !important; }
+
+/* header band */
+header.band {
+  position: sticky; top: 0; z-index: 20; color: var(--on-brand);
+  background: linear-gradient(100deg, var(--brand-dark), var(--brand) 60%, #a8283b);
+  box-shadow: 0 4px 18px rgba(94, 15, 28, 0.25);
+}
+.band-inner { max-width: 1440px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 16px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-mark { width: 36px; height: 36px; border-radius: 9px; background: #fff; color: var(--brand); display: grid; place-items: center; }
+.logo b { font-family: "Montserrat", sans-serif; font-size: 1.1rem; font-weight: 600; display: block; line-height: 1.1; }
+.logo span { font-size: 0.78rem; opacity: 0.85; }
+.tag { margin-left: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 3px 10px; }
+.band-status { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #c9b8bb; flex: none; }
+.dot.ok { background: #46d17a; box-shadow: 0 0 0 3px rgba(70,209,122,0.25); }
+.dot.bad { background: #ff8a80; }
+.dot.busy { background: #ffd166; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+/* layout */
+main { max-width: 1440px; margin: 0 auto; padding: 22px 24px 40px; display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+aside.panel { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
+@media (max-width: 1050px) { aside.panel { position: static; max-height: none; } }
+.sec { padding: 16px 18px; border-bottom: 1px solid var(--border); }
+.sec:last-child { border-bottom: 0; }
+.sec-title { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.step-no { width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 800; display: grid; place-items: center; flex: none; }
+label.field { display: block; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
+input[type=text], input[type=password], input[type=number], select {
+  width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff;
+}
+input[type=range] { width: 100%; accent-color: var(--brand); }
+input[type=checkbox], input[type=radio] { accent-color: var(--brand); }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 0.9rem; border: 1px solid var(--border-strong); background: var(--panel); cursor: pointer; }
+.btn:hover { background: var(--panel-2); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary:hover { background: var(--brand-dark); }
+.btn.big { width: 100%; min-height: 48px; font-size: 1rem; }
+.btn.stop { background: #fff; border-color: var(--critical); color: var(--critical); }
+.note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+.msg { font-size: 0.85rem; margin-top: 8px; padding: 8px 10px; border-radius: 8px; }
+.msg.ok { background: var(--ok-soft); color: var(--ok); }
+.msg.bad { background: var(--critical-soft); color: var(--critical); }
+
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer; margin-bottom: 8px; }
+.choice:hover { border-color: var(--border-strong); }
+.choice.on { border-color: var(--brand); background: var(--brand-soft); }
+.choice input { margin-top: 4px; }
+.choice b { display: block; font-size: 0.92rem; }
+.choice .small { display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.chip { font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.chip.red { background: var(--critical-soft); border-color: #f2c9c9; color: var(--critical); }
+.chip.blue { background: var(--defender-soft); border-color: #c8daf5; color: var(--defender); }
+.seg { display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
+.seg button { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: 6px 10px; font-weight: 700; font-size: 0.85rem; cursor: pointer; color: var(--muted); }
+.seg button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+details.custom { border: 1px dashed var(--border-strong); border-radius: 10px; padding: 8px 12px; background: #fff; }
+details.custom summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; font-size: 0.88rem; }
+
+/* live area */
+.live { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.hero { padding: 18px 20px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.hero h1 { font-size: 1.45rem; font-weight: 600; }
+.hero > div:first-child { flex: 1; min-width: 260px; }
+.hero .state { margin-left: auto; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 800px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi { padding: 14px 16px; }
+.kpi .v { font-family: "Montserrat", sans-serif; font-size: 1.7rem; font-weight: 600; line-height: 1.1; }
+.kpi .l { font-size: 0.8rem; color: var(--muted); font-weight: 700; }
+.kpi.red .v { color: var(--critical); }
+.kpi.green .v { color: var(--ok); }
+.chart { padding: 14px 18px; }
+.chart svg { width: 100%; height: 150px; display: block; }
+.empty { padding: 34px; text-align: center; }
+.empty h2 { font-size: 1.3rem; margin-bottom: 6px; }
+.flow { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+.flow div { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; max-width: 220px; font-size: 0.88rem; text-align: left; }
+.flow div b { display: block; color: var(--brand); }
+.flow .arrow { background: none; border: 0; align-self: center; color: var(--muted); padding: 0; }
+
+.round { padding: 16px 18px; }
+.round-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.round-head .sum { margin-left: auto; font-size: 0.88rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--border-strong); min-width: 0; }
+.card.planning { border-left-color: #ffb300; }
+.card.sent { border-left-color: var(--defender); }
+.card.caught { border-left-color: var(--ok); }
+.card.escaped { border-left-color: var(--critical); }
+.card-top { display: flex; align-items: center; gap: 8px; }
+.card-top .name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-top .badge { margin-left: auto; }
+.badge { font-size: 0.75rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.badge.wait { background: var(--medium-soft); color: var(--medium); }
+.badge.sent { background: var(--defender-soft); color: var(--defender); }
+.badge.caught { background: var(--ok-soft); color: var(--ok); }
+.badge.escaped { background: var(--critical-soft); color: var(--critical); }
+.typing { font-family: var(--mono); font-size: 0.76rem; background: #1d1417; color: #f3d9de; border-radius: 8px; padding: 9px 10px; max-height: 150px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.typing::after { content: "▋"; animation: pulse 0.9s infinite; color: #ff8a9b; }
+.typing.done::after { content: ""; }
+.why { font-size: 0.86rem; font-style: italic; color: var(--muted); }
+.verdict { font-size: 0.9rem; }
+.verdict b.red { color: var(--critical); }
+.verdict b.green { color: var(--ok); }
+.meter { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; display: flex; }
+.meter i { display: block; height: 100%; }
+.meter .stolen { background: var(--critical); }
+.meter .saved { background: #8fd3a6; }
+.steps { list-style: none; margin: 0; padding: 0; font-size: 0.82rem; max-height: 260px; overflow: auto; border-top: 1px solid var(--border); padding-top: 6px; }
+.steps li { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 3px 0; }
+.steps li .t { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); padding-top: 2px; }
+.steps li.after { color: #a89a9d; text-decoration: line-through; text-decoration-color: rgba(0,0,0,0.2); }
+.steps li.cut { grid-template-columns: 1fr; color: var(--ok); font-weight: 800; border-top: 2px solid var(--ok); border-bottom: 2px solid var(--ok); background: var(--ok-soft); padding: 4px 8px; margin: 4px 0; text-decoration: none; }
+.steps li.dayhead { grid-template-columns: 1fr; font-weight: 800; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 6px; }
+details.more summary { cursor: pointer; font-size: 0.82rem; font-weight: 700; color: var(--brand); }
+.spinner { width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.log { padding: 12px 16px; }
+.log ol { list-style: none; margin: 8px 0 0; padding: 0; font-family: var(--mono); font-size: 0.76rem; max-height: 200px; overflow: auto; color: var(--muted); }
+.log li span { color: var(--foreground); }
+footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.82rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="band-inner">
+    <div class="logo">
+      <div class="logo-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>
+      </div>
+      <div><b>ZeroLeak · Red team</b><span>Attacker console</span></div>
+      <span class="tag">Attacker laptop</span>
+    </div>
+    <div class="band-status">
+      <span class="pill" id="pill-llm"><i class="dot" id="dot-llm"></i><span id="txt-llm">AI attacker: checking…</span></span>
+      <span class="pill" id="pill-srv"><i class="dot" id="dot-srv"></i><span id="txt-srv">Bank server: not tested</span></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside class="panel" aria-label="Attack setup">
+    <div class="sec">
+      <div class="sec-title"><span class="step-no">1</span><h2>Target bank server</h2></div>
+      <label class="field" for="server">Server address (laptop running ZeroLeak)</label>
+      <input type="text" id="server" placeholder="http://192.168.1.20:8000" autocomplete="off" />
+      <label class="field" for="key">Shared key</label>
+      <input type="password" id="key" placeholder="REDTEAM_API_KEY" autocomplete="off" />
+      <div class="note hidden" id="key-env">Leave empty to use REDTEAM_API_KEY from this laptop's environment.</div>
+      <div style="margin-top:10px"><button class="btn" id="btn-check" type="button">Test connection</button></div>
+      <div id="check-msg"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span class="step-no">2</span><h2>Attacker brain</h2></div>
+      <label class="choice" data-brain="ollama">
+        <input type="radio" name="brain" value="ollama" checked />
+        <span><b>AI attacker (local LLM)</b><span class="small muted">Ollama plans each attack and learns from what got caught.</span>
+          <select id="model" style="margin-top:6px"></select>
+          <span class="small" id="ollama-err" style="color:var(--critical)"></span></span>
+      </label>
+      <label class="choice" data-brain="heuristic">
+        <input type="radio" name="brain" value="heuristic" />
+        <span><b>Rule-based attacker</b><span class="small muted">Hand-written adaptive attacker. No LLM, fast, good baseline.</span></span>
+      </label>
+      <label class="choice" data-brain="replay">
+        <input type="radio" name="brain" value="replay" />
+        <span><b>Replay a recorded run</b><span class="small muted">Re-send the exact plans of an earlier AI run (demo backup).</span>
+          <select id="replay" style="margin-top:6px"></select></span>
+      </label>
+    </div>
+
+    <div class="sec" id="sec-opening">
+      <div class="sec-title"><span class="step-no">3</span><h2>Opening attacks</h2></div>
+      <div class="note" style="margin:-4px 0 10px">Round 1 sends the attacks you tick. From round 2 the attacker adapts to what the defender caught. Tick none to let the attacker choose from the start.</div>
+      <div id="playbooks"></div>
+      <details class="custom" id="custom">
+        <summary>+ Design your own attack</summary>
+        <label class="choice" style="margin-top:8px"><input type="checkbox" id="c-use" /><span><b>Include this attack in round 1</b></span></label>
+        <label class="field" for="c-name">Name</label>
+        <input type="text" id="c-name" value="my-attack" maxlength="40" />
+        <div class="row">
+          <div><label class="field" for="c-role">Account</label><select id="c-role"></select></div>
+          <div><label class="field" for="c-entry">Way in</label><select id="c-entry"></select></div>
+        </div>
+        <div class="row">
+          <div><label class="field" for="c-days">Days</label><input type="number" id="c-days" min="1" max="30" value="3" /></div>
+          <div><label class="field" for="c-from">From (hour)</label><input type="number" id="c-from" min="0" max="23.5" step="0.5" value="10" /></div>
+          <div><label class="field" for="c-to">To (hour)</label><input type="number" id="c-to" min="0.5" max="24" step="0.5" value="16" /></div>
+        </div>
+        <label class="field" for="c-rpd">Records per day: <span id="c-rpd-v">150</span></label>
+        <input type="range" id="c-rpd" min="1" max="3000" value="150" />
+        <label class="field" for="c-own">Share from the account's own customers: <span id="c-own-v">30%</span></label>
+        <input type="range" id="c-own" min="0" max="100" value="30" />
+        <div class="row">
+          <div><label class="field" for="c-chan">Data leaves by</label><select id="c-chan"></select></div>
+          <div><label class="field" for="c-every">Every n days</label><input type="number" id="c-every" min="1" max="30" value="1" /></div>
+          <div><label class="field" for="c-mb">MB per send</label><input type="number" id="c-mb" min="0.1" max="500" step="0.1" value="5" /></div>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" id="c-wd" checked /> Weekdays only</label>
+          <label><input type="checkbox" id="c-fake" /> Fake ticket numbers</label>
+          <label><input type="checkbox" id="c-fwd" /> Mailbox forward rule</label>
+          <label><input type="checkbox" id="c-zip" /> Zip before sending</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span class="step-no">4</span><h2>Run</h2></div>
+      <div class="row">
+        <div><label class="field" for="rounds">Rounds</label><input type="number" id="rounds" min="1" max="20" value="3" /></div>
+        <div><label class="field" for="per">Attacks per round</label><input type="number" id="per" min="1" max="20" value="3" /></div>
+      </div>
+      <label class="field">Defender on the bank server</label>
+      <div class="seg" role="radiogroup" id="defender">
+        <button type="button" class="on" data-v="learning" role="radio" aria-checked="true">ZeroLeak (learning)</button>
+        <button type="button" data-v="pipeline" role="radio" aria-checked="false">Fixed rules (baseline)</button>
+      </div>
+      <label class="field" for="label">Run name (shown on the bank's dashboard)</label>
+      <input type="text" id="label" maxlength="80" placeholder="e.g. Jury demo" />
+      <div class="note" id="eta"></div>
+      <div style="margin-top:14px">
+        <button class="btn primary big" id="btn-launch" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+          Launch attack
+        </button>
+        <button class="btn stop big hidden" id="btn-stop" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+          Stop
+        </button>
+      </div>
+      <div id="launch-msg"></div>
+    </div>
+  </aside>
+
+  <section class="live" aria-live="polite">
+    <div class="panel empty" id="empty">
+      <h2>Pick your attacks, then press Launch</h2>
+      <div class="muted">Every attack is played against a synthetic bank on the ZeroLeak server. Only the attack plan goes over the network; the bank sends back its verdict.</div>
+      <div class="flow">
+        <div><b>1. Plan</b>The AI attacker writes a plan: which account, how it gets in, how many records, how data leaves.</div>
+        <div class="arrow">→</div>
+        <div><b>2. Attack</b>The bank server turns the plan into login, record and email activity on its systems.</div>
+        <div class="arrow">→</div>
+        <div><b>3. Verdict</b>ZeroLeak decides. You see the exact step it was caught at and the records taken before that.</div>
+        <div class="arrow">→</div>
+        <div><b>4. Adapt</b>The attacker learns what gave it away and tries again. The defender learns too.</div>
+      </div>
+    </div>
+
+    <div id="run" class="hidden" style="display:flex;flex-direction:column;gap:18px">
+      <div class="panel hero">
+        <div>
+          <div class="small muted" id="run-sub"></div>
+          <h1 id="run-title">Attack run</h1>
+        </div>
+        <div class="state" id="run-state"></div>
+      </div>
+      <div class="kpis">
+        <div class="panel kpi"><div class="v" id="k-sent">0</div><div class="l">Attacks sent</div></div>
+        <div class="panel kpi green"><div class="v" id="k-caught">0</div><div class="l">Caught by ZeroLeak</div></div>
+        <div class="panel kpi red"><div class="v" id="k-escaped">0</div><div class="l">Got through</div></div>
+        <div class="panel kpi red"><div class="v" id="k-stolen">0</div><div class="l">Records stolen before detection</div></div>
+        <div class="panel kpi"><div class="v" id="k-mb">0</div><div class="l">MB out before detection</div></div>
+      </div>
+      <div class="panel chart hidden" id="chart-box">
+        <div style="display:flex;align-items:baseline;gap:10px"><h2>Records stolen per round</h2><span class="small muted">lower is better for the bank</span></div>
+        <svg id="chart" viewBox="0 0 600 150" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Records stolen per round"></svg>
+      </div>
+      <div id="rounds-box" style="display:flex;flex-direction:column;gap:18px"></div>
+      <div class="panel log">
+        <h3>Activity log</h3>
+        <ol id="log"></ol>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Authorised, offline red-team exercise. The bank, its staff and its customers are synthetic. Only attack plans and verdicts cross the network.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString("en-IN");
+let SETUP = null;
+let brain = "ollama";
+let defender = "learning";
+let es = null;
+let lastSeq = -1;
+let S = null; // live state of the current run
+
+const ENTRY_SHORT = { stolen_session: "Stolen login, other city", stolen_session_local: "Stolen login, same city", insider: "Insider" };
+const CHANNEL_SHORT = { external_email: "Email out", download: "Download", none: "Nothing sent" };
+const SOURCE_LABEL = { ollama: "AI plan", heuristic: "Rule-based plan", "heuristic-fallback": "Rule-based (AI fallback)", playbook: "Your pick" };
+
+function roleLabel(r) { return (SETUP && SETUP.knobs.roles[r]) || r; }
+function hh(h) { const m = Math.round((h % 1) * 60); return String(Math.floor(h)).padStart(2, "0") + ":" + String(m).padStart(2, "0"); }
+function planChips(p) {
+  const c = [roleLabel(p.target_role), ENTRY_SHORT[p.entry] || p.entry,
+    `${p.duration_days} day${p.duration_days > 1 ? "s" : ""}${p.weekdays_only ? " (weekdays)" : ""}`,
+    `${hh(p.start_hour)}–${hh(p.end_hour)}`, `${fmt(p.records_per_day)} records/day`,
+    p.exfil_channel === "none" ? "Nothing sent" : `${CHANNEL_SHORT[p.exfil_channel]} ${p.exfil_mb_per_send} MB${p.exfil_every_n_days > 1 ? ` every ${p.exfil_every_n_days} d` : ""}`];
+  if (p.own_portfolio_fraction > 0) c.push(`${Math.round(p.own_portfolio_fraction * 100)}% own customers`);
+  if (p.fake_ticket_refs) c.push("fake tickets");
+  if (p.forward_rule) c.push("forward rule");
+  if (p.archive) c.push("zipped");
+  return `<div class="chips">${c.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>`;
+}
+
+/* ---------------------------------------------------------------- setup form */
+function save() {
+  localStorage.setItem("zl-console", JSON.stringify({ server: $("server").value, rounds: $("rounds").value, per: $("per").value, label: $("label").value, brain, defender, model: $("model").value }));
+  sessionStorage.setItem("zl-key", $("key").value);
+}
+function restore() {
+  try {
+    const s = JSON.parse(localStorage.getItem("zl-console") || "{}");
+    if (s.server) $("server").value = s.server;
+    for (const k of ["rounds", "per", "label"]) if (s[k]) $(k).value = s[k];
+    if (s.brain) setBrain(s.brain);
+    if (s.defender) setDefender(s.defender);
+    if (s.model) $("model").dataset.want = s.model;
+  } catch (e) { /* ignore */ }
+  $("key").value = sessionStorage.getItem("zl-key") || "";
+}
+function setBrain(b) {
+  brain = b;
+  document.querySelectorAll("[data-brain]").forEach((el) => {
+    el.classList.toggle("on", el.dataset.brain === b);
+    el.querySelector("input").checked = el.dataset.brain === b;
+  });
+  $("sec-opening").style.opacity = b === "replay" ? 0.45 : 1;
+  $("sec-opening").style.pointerEvents = b === "replay" ? "none" : "";
+  updateEta();
+}
+function setDefender(d) {
+  defender = d;
+  document.querySelectorAll("#defender button").forEach((b) => { b.classList.toggle("on", b.dataset.v === d); b.setAttribute("aria-checked", b.dataset.v === d); });
+}
+function opening() {
+  const out = [];
+  document.querySelectorAll("#playbooks input:checked").forEach((el) => out.push(SETUP.playbooks.find((p) => p.id === el.value).plan));
+  if ($("c-use").checked) out.push(customPlan());
+  return out;
+}
+function customPlan() {
+  return {
+    name: $("c-name").value || "my-attack", target_role: $("c-role").value, entry: $("c-entry").value,
+    duration_days: +$("c-days").value, weekdays_only: $("c-wd").checked, start_hour: +$("c-from").value, end_hour: +$("c-to").value,
+    records_per_day: +$("c-rpd").value, own_portfolio_fraction: +$("c-own").value / 100, fake_ticket_refs: $("c-fake").checked,
+    forward_rule: $("c-fwd").checked, archive: $("c-zip").checked, exfil_channel: $("c-chan").value,
+    exfil_every_n_days: +$("c-every").value, exfil_mb_per_send: +$("c-mb").value, rationale: "designed by the operator",
+  };
+}
+function updateEta() {
+  const n = opening().length, r = +$("rounds").value || 1, per = +$("per").value || 1;
+  let t = brain === "replay" ? "Replays the recorded rounds." :
+    `${n ? `Round 1: ${n} attack${n > 1 ? "s" : ""} you picked. ` : ""}${brain === "ollama" ? `${n ? r - 1 : r} round${(n ? r - 1 : r) === 1 ? "" : "s"} planned by the AI, ${per} attacks each. On a laptop CPU an AI plan takes 20 s to a few minutes.` : `${per} attacks per round from the rule-based attacker.`}`;
+  $("eta").textContent = t;
+}
+
+async function loadSetup() {
+  const r = await fetch("/api/setup");
+  SETUP = await r.json();
+  if (!$("server").value && SETUP.server) $("server").value = SETUP.server;
+  $("key-env").classList.toggle("hidden", !SETUP.key_in_env);
+  // models
+  const sel = $("model");
+  const models = SETUP.ollama.models.length ? SETUP.ollama.models : [SETUP.ollama.default_model];
+  sel.innerHTML = models.map((m) => `<option>${esc(m)}</option>`).join("");
+  const want = sel.dataset.want || SETUP.ollama.default_model;
+  const match = models.find((m) => m === want || m.split(":")[0] === want);
+  if (match) sel.value = match;
+  if (SETUP.ollama.error) {
+    $("ollama-err").textContent = "Ollama is not running. Start it with: ollama serve";
+    $("dot-llm").className = "dot bad"; $("txt-llm").textContent = "AI attacker: Ollama offline";
+  } else {
+    $("dot-llm").className = "dot ok"; $("txt-llm").textContent = `AI attacker: ${sel.value} ready`;
+  }
+  // replays
+  $("replay").innerHTML = SETUP.recorded_runs.length
+    ? SETUP.recorded_runs.map((x) => `<option value="${esc(x.id)}">${esc(x.id)} (${x.rounds} rounds)</option>`).join("")
+    : `<option value="">No recorded runs yet</option>`;
+  // playbooks
+  $("playbooks").innerHTML = SETUP.playbooks.map((p) => `
+    <label class="choice"><input type="checkbox" value="${esc(p.id)}" />
+      <span><b>${esc(p.title)}</b><span class="small muted">${esc(p.description)}</span>${planChips(p.plan)}</span></label>`).join("");
+  document.querySelectorAll("#playbooks .choice").forEach((el) => el.querySelector("input").addEventListener("change", (e) => { el.classList.toggle("on", e.target.checked); updateEta(); }));
+  // custom knobs
+  $("c-role").innerHTML = Object.entries(SETUP.knobs.roles).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  $("c-role").value = "relationship_manager";
+  $("c-entry").innerHTML = Object.keys(SETUP.knobs.entries).map((k) => `<option value="${k}" title="${esc(SETUP.knobs.entries[k])}">${esc(ENTRY_SHORT[k] || k)}</option>`).join("");
+  $("c-entry").value = "insider";
+  $("c-chan").innerHTML = Object.keys(SETUP.knobs.channels).map((k) => `<option value="${k}" title="${esc(SETUP.knobs.channels[k])}">${esc(CHANNEL_SHORT[k] || k)}</option>`).join("");
+  updateEta();
+  attachIfRunning();
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || j));
+  return j;
+}
+
+async function checkServer() {
+  save();
+  $("check-msg").innerHTML = `<div class="msg"><span class="spinner"></span> Connecting…</div>`;
+  $("dot-srv").className = "dot busy"; $("txt-srv").textContent = "Bank server: connecting…";
+  try {
+    const j = await post("/api/check", { server: $("server").value, api_key: $("key").value });
+    const staff = Object.values(j.world.staff_by_role || {}).reduce((a, b) => a + b, 0);
+    $("check-msg").innerHTML = `<div class="msg ok">Connected. Defender: <b>${esc(j.defender)}</b>. Bank: ${fmt(staff)} staff, ${fmt(j.world.customers)} customers, ${j.world.days_of_history} days of history.</div>`;
+    $("dot-srv").className = "dot ok"; $("txt-srv").textContent = "Bank server: connected";
+    return true;
+  } catch (e) {
+    $("check-msg").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`;
+    $("dot-srv").className = "dot bad"; $("txt-srv").textContent = "Bank server: not reachable";
+    return false;
+  }
+}
+
+async function launch() {
+  save();
+  $("launch-msg").innerHTML = "";
+  const body = {
+    server: $("server").value, api_key: $("key").value, brain, model: $("model").value, replay: $("replay").value,
+    rounds: +$("rounds").value, per_round: +$("per").value, defender, label: $("label").value,
+    opening: brain === "replay" ? [] : opening(),
+  };
+  try {
+    await post("/api/launch", body);
+    attach(true);
+  } catch (e) {
+    $("launch-msg").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`;
+  }
+}
+
+/* ---------------------------------------------------------------- live run */
+function resetRun() {
+  S = { rounds: {}, totals: { sent: 0, caught: 0, escaped: 0, stolen: 0, mb: 0 }, perRound: [], current: null, info: null, state: "running" };
+  $("rounds-box").innerHTML = ""; $("log").innerHTML = ""; $("chart").innerHTML = ""; $("chart-box").classList.add("hidden");
+  for (const k of ["k-sent", "k-caught", "k-escaped", "k-stolen", "k-mb"]) $(k).textContent = "0";
+  $("empty").classList.add("hidden"); $("run").classList.remove("hidden");
+}
+function setRunning(on) {
+  $("btn-launch").classList.toggle("hidden", on); $("btn-stop").classList.toggle("hidden", !on);
+  document.querySelectorAll("aside input, aside select, aside .seg button").forEach((el) => (el.disabled = on));
+}
+async function attachIfRunning() {
+  const j = await (await fetch("/api/current")).json();
+  if (j.job) attach(false);
+}
+function attach(fresh) {
+  if (es) es.close();
+  lastSeq = -1; resetRun(); setRunning(true);
+  es = new EventSource("/api/events?since=0");
+  es.onmessage = (m) => {
+    const e = JSON.parse(m.data);
+    if (e.seq <= lastSeq) return;
+    lastSeq = e.seq;
+    handle(e);
+  };
+}
+function logLine(t, text) {
+  const li = document.createElement("li");
+  li.innerHTML = `${new Date(t * 1000).toLocaleTimeString()} <span>${esc(text)}</span>`;
+  $("log").prepend(li);
+}
+function stateBadge(text, cls, spin) { $("run-state").innerHTML = `<span class="badge ${cls}" style="font-size:0.85rem;padding:6px 12px">${spin ? '<span class="spinner"></span>' : ""}${esc(text)}</span>`; }
+
+function roundEl(r) {
+  if (S.rounds[r]) return S.rounds[r];
+  const el = document.createElement("div");
+  el.className = "panel round";
+  el.innerHTML = `<div class="round-head"><h2>Round ${r}</h2><span class="chip" data-mode></span><span class="sum muted" data-sum></span></div><div class="cards"></div>`;
+  $("rounds-box").prepend(el);
+  S.rounds[r] = { el, cards: [], cardsEl: el.querySelector(".cards") };
+  return S.rounds[r];
+}
+function cardEl(r, i) {
+  const R = roundEl(r);
+  if (R.cards[i]) return R.cards[i];
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<div class="card-top"><span class="chip">#${i + 1}</span><span class="name" data-name>Attack ${i + 1}</span><span class="badge wait" data-badge>Waiting</span></div><div data-body></div>`;
+  R.cardsEl.append(el);
+  R.cards[i] = { el, raw: "" };
+  return R.cards[i];
+}
+function setBadge(c, cls, text, spin) {
+  const b = c.el.querySelector("[data-badge]");
+  b.className = `badge ${cls}`; b.innerHTML = `${spin ? '<span class="spinner"></span>' : ""}${esc(text)}`;
+}
+
+function handle(e) {
+  switch (e.kind) {
+    case "connected":
+      logLine(e.t, `Connected to ${e.server} (defender: ${e.defender})`);
+      $("dot-srv").className = "dot ok"; $("txt-srv").textContent = "Bank server: connected";
+      break;
+    case "run_started":
+      S.info = e;
+      $("run-title").textContent = e.label || "Attack run";
+      $("run-sub").textContent = `Run ${e.run_id} · ${e.rounds} round${e.rounds > 1 ? "s" : ""} · attacker: ${e.attacker.backend}${e.attacker.model && e.attacker.backend === "ollama" ? " (" + e.attacker.model + ")" : ""} · defender: ${e.defender === "pipeline" ? "fixed rules (baseline)" : "ZeroLeak learning defender"}`;
+      logLine(e.t, `Run ${e.run_id} started. It also shows on the bank's dashboard, Attack test page.`);
+      break;
+    case "round_started": {
+      S.current = e.round;
+      const R = roundEl(e.round);
+      R.el.querySelector("[data-mode]").textContent = e.mode === "playbook" ? "Opening attacks you picked" : e.mode === "ollama" ? "Planned by the AI attacker" : e.mode === "replay" ? "Replay of a recorded run" : "Planned by the rule-based attacker";
+      R.el.querySelector("[data-sum]").textContent = `Preparing ${e.plans} attack${e.plans > 1 ? "s" : ""}…`;
+      stateBadge(`Round ${e.round} of ${e.rounds}: planning`, "wait", true);
+      logLine(e.t, `Round ${e.round}: preparing ${e.plans} attacks`);
+      break;
+    }
+    case "plan_started": {
+      const c = cardEl(e.round, e.index);
+      c.el.className = "card planning"; c.raw = "";
+      setBadge(c, "wait", `AI writing plan ${e.index + 1}/${e.of}`, true);
+      c.el.querySelector("[data-body]").innerHTML = `<div class="small muted">${esc(e.model)} is thinking. Live output:</div><div class="typing" data-typing></div>`;
+      S.typing = c;
+      break;
+    }
+    case "llm_token": {
+      if (!S.typing) break;
+      S.typing.raw += e.text;
+      const t = S.typing.el.querySelector("[data-typing]");
+      if (t) { t.textContent = S.typing.raw; t.scrollTop = t.scrollHeight; }
+      break;
+    }
+    case "plan_failed":
+      logLine(e.t, `Round ${e.round} plan ${e.index + 1}: AI failed (${e.error}); using a rule-based plan`);
+      break;
+    case "plan_ready": {
+      const c = cardEl(e.round, e.index);
+      const p = e.plan;
+      c.plan = p; c.source = e.source;
+      c.el.className = "card";
+      c.el.querySelector("[data-name]").textContent = p.name;
+      setBadge(c, "wait", "Ready");
+      const raw = c.raw ? `<details class="more"><summary>What the AI wrote</summary><div class="typing done">${esc(c.raw)}</div></details>` : "";
+      c.el.querySelector("[data-body]").innerHTML = `<span class="chip ${e.source === "ollama" ? "red" : ""}">${esc(SOURCE_LABEL[e.source] || e.source)}</span>${planChips(p)}${p.rationale ? `<div class="why">“${esc(p.rationale)}”</div>` : ""}${raw}<div data-result></div>`;
+      if (S.typing === c) S.typing = null;
+      logLine(e.t, `Round ${e.round} attack ${e.index + 1}: ${p.name} (${roleLabel(p.target_role)}, ${ENTRY_SHORT[p.entry]}, ${p.records_per_day}/day)`);
+      break;
+    }
+    case "sending": {
+      const R = roundEl(e.round);
+      R.cards.forEach((c) => { c.el.className = "card sent"; setBadge(c, "sent", "Defender checking", true); });
+      R.el.querySelector("[data-sum]").textContent = `Sent ${e.plans} plans to the bank server…`;
+      stateBadge(`Round ${e.round}: ZeroLeak is judging`, "sent", true);
+      logLine(e.t, `Round ${e.round}: sent ${e.plans} plans to the bank server`);
+      break;
+    }
+    case "round_result": roundResult(e); break;
+    case "stopping": stateBadge("Stopping…", "wait", true); logLine(e.t, e.message); break;
+    case "stopped": stateBadge("Stopped", "wait"); logLine(e.t, e.message); break;
+    case "error":
+      stateBadge("Failed", "escaped");
+      $("launch-msg").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`;
+      logLine(e.t, "Error: " + e.message);
+      break;
+    case "done": stateBadge("Finished", "caught"); logLine(e.t, "Run finished."); break;
+    case "finished":
+      setRunning(false);
+      if (es) { es.close(); es = null; }
+      document.querySelectorAll(".card.sent, .card.planning").forEach((el) => { el.className = "card"; const b = el.querySelector("[data-badge]"); b.className = "badge wait"; b.textContent = "Not sent"; });
+      break;
+  }
+}
+
+function roundResult(e) {
+  const R = roundEl(e.round);
+  const fbById = Object.fromEntries(e.feedback.map((f) => [f.scenario_id, f]));
+  e.scenarios.forEach((sc, i) => {
+    const f = fbById[sc.scenario_id];
+    const c = cardEl(e.round, i);
+    if (!c.plan) { c.plan = sc.plan; c.el.querySelector("[data-name]").textContent = sc.plan.name; c.el.querySelector("[data-body]").innerHTML = `${planChips(sc.plan)}<div data-result></div>`; }
+    renderResult(c, sc, f);
+  });
+  const row = e.row;
+  S.totals.sent += row.scenarios; S.totals.caught += row.detected; S.totals.escaped += row.undetected;
+  S.totals.stolen += row.records_stolen_before_detection;
+  S.totals.mb += e.feedback.reduce((a, f) => a + (f.mb_out_before_detection || 0), 0);
+  $("k-sent").textContent = fmt(S.totals.sent); $("k-caught").textContent = fmt(S.totals.caught);
+  $("k-escaped").textContent = fmt(S.totals.escaped); $("k-stolen").textContent = fmt(S.totals.stolen);
+  $("k-mb").textContent = S.totals.mb.toFixed(1);
+  const learned = row.defender_policy_changes ? ` · defender tightened ${row.defender_policy_changes} limit${row.defender_policy_changes === 1 ? "" : "s"}` : "";
+  const ai = row.defender_ai_wakeups ? ` · defender AI woke up ${row.defender_ai_wakeups} time${row.defender_ai_wakeups === 1 ? "" : "s"}` : "";
+  R.el.querySelector("[data-sum]").innerHTML = `<b style="color:var(--ok)">${row.detected}/${row.scenarios} caught</b> · <b style="color:var(--critical)">${fmt(row.records_stolen_before_detection)} records</b> stolen before detection${esc(learned)}${esc(ai)}`;
+  S.perRound.push({ round: e.round, stolen: row.records_stolen_before_detection, caught: row.detected, n: row.scenarios });
+  drawChart();
+  logLine(e.t, `Round ${e.round}: ${row.detected}/${row.scenarios} caught, ${row.records_stolen_before_detection} records stolen before detection (${e.seconds}s)`);
+  const total = S.info ? S.info.rounds : e.round;
+  stateBadge(e.round < total ? `Round ${e.round} done` : "Finishing…", "sent", e.round < total);
+}
+
+function renderResult(c, sc, f) {
+  const tl = sc.timeline || { steps: [] };
+  const caught = f && f.detected;
+  c.el.className = `card ${caught ? "caught" : "escaped"}`;
+  setBadge(c, caught ? "caught" : "escaped", caught ? "Caught by ZeroLeak" : "Got through");
+  const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
+  const pct = opened ? Math.round((stolen / opened) * 100) : 0;
+  const titles = (SETUP && SETUP.rule_titles) || {};
+  let verdict;
+  if (caught) {
+    const at = f.detected_at ? new Date(f.detected_at) : null;
+    const stepNo = tl.caught_before_step;
+    const day = stepNo != null && tl.steps[stepNo] ? tl.steps[stepNo].day : tl.days;
+    verdict = `Caught on <b>day ${day} of ${tl.days}</b>${at ? ` at ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${f.hours_to_detect != null ? `, ${f.hours_to_detect} h after the first step` : ""}. <b class="red">${fmt(stolen)}</b> of ${fmt(opened)} records taken before that (${pct}%).`;
+  } else {
+    verdict = `Not detected. <b class="red">All ${fmt(opened)} records</b> stolen${f.mb_out_total ? `, ${f.mb_out_total} MB sent out` : ""}.`;
+  }
+  const fired = f.rules_fired || [];
+  const top = [...new Set([...(f.top_reasons || []).filter((r) => fired.includes(r)), ...fired])];
+  const chip = (r) => `<span class="chip blue" title="${esc(r)}">${esc(titles[r] || r.replace(/_/g, " "))}</span>`;
+  const rest = top.slice(4).map((r) => titles[r] || r).join(", ");
+  const rules = top.slice(0, 4).map(chip).join("") + (top.length > 4 ? `<span class="chip" title="${esc(rest)}">+${top.length - 4} more</span>` : "");
+  const target = sc.target ? `<div class="small muted">Account ${esc(sc.target.user_id)} · ${esc(roleLabel(sc.target.role))}${sc.target.account_kind === "service" && sc.target.role !== "it_admin" ? " (service account)" : ""}</div>` : "";
+  // steps
+  let lis = "", lastDay = 0;
+  tl.steps.forEach((s, i) => {
+    if (caught && i === tl.caught_before_step) lis += `<li class="cut">ZeroLeak stopped the attack here. Steps below would have been blocked.</li>`;
+    if (s.day !== lastDay) { lis += `<li class="dayhead">Day ${s.day} · ${esc(s.ts.slice(0, 10))}</li>`; lastDay = s.day; }
+    lis += `<li class="${s.after_detection ? "after" : ""}"><span class="t">${esc(s.ts.slice(11, 16))}${s.end && s.end !== s.ts ? "–" + esc(s.end.slice(11, 16)) : ""}</span><span>${esc(s.label)}</span></li>`;
+  });
+  if (caught && tl.caught_before_step == null) lis += `<li class="cut">ZeroLeak acted after the last step.</li>`;
+  if (tl.truncated) lis += `<li class="dayhead">… more steps not shown</li>`;
+  const steps = tl.steps.length ? `<details class="more" ${caught ? "open" : ""}><summary>How it unfolded (${tl.steps.length} steps over ${tl.days} day${tl.days > 1 ? "s" : ""})</summary><ol class="steps">${lis}</ol></details>` : "";
+  c.el.querySelector("[data-result]").innerHTML = `
+    ${target}
+    <div class="verdict">${verdict}</div>
+    <div class="meter" title="${pct}% of opened records stolen before detection"><i class="stolen" style="width:${pct}%"></i><i class="saved" style="width:${100 - pct}%"></i></div>
+    ${rules ? `<div><div class="small muted" style="font-weight:700">What gave it away</div><div class="chips">${rules}</div></div>` : ""}
+    ${steps}`;
+}
+
+function drawChart() {
+  const svg = $("chart"), data = S.perRound;
+  $("chart-box").classList.toggle("hidden", !data.length);
+  if (!data.length) { svg.innerHTML = ""; return; }
+  const W = 600, H = 150, pad = 22, max = Math.max(...data.map((d) => d.stolen), 1);
+  const bw = Math.min(70, (W - pad * 2) / data.length - 14);
+  svg.innerHTML = data.map((d, i) => {
+    const x = pad + i * ((W - pad * 2) / data.length) + 7;
+    const h = Math.max(2, (d.stolen / max) * (H - 44));
+    const y = H - 20 - h;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="#c62828" opacity="${0.55 + 0.45 * (i === data.length - 1)}"></rect>
+      <text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1214">${fmt(d.stolen)}</text>
+      <text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="#5d4c50">R${d.round} · ${d.caught}/${d.n} caught</text>`;
+  }).join("") + `<line x1="${pad}" x2="${W - pad}" y1="${H - 20}" y2="${H - 20}" stroke="#d3c1c5"></line>`;
+}
+
+/* ---------------------------------------------------------------- wiring */
+document.querySelectorAll("[data-brain]").forEach((el) => el.addEventListener("click", () => setBrain(el.dataset.brain)));
+document.querySelectorAll("#defender button").forEach((b) => b.addEventListener("click", () => setDefender(b.dataset.v)));
+$("btn-check").addEventListener("click", checkServer);
+$("btn-launch").addEventListener("click", launch);
+$("btn-stop").addEventListener("click", () => post("/api/stop").catch(() => {}));
+["rounds", "per", "c-use"].forEach((id) => $(id).addEventListener("input", updateEta));
+$("c-rpd").addEventListener("input", () => ($("c-rpd-v").textContent = fmt($("c-rpd").value)));
+$("c-own").addEventListener("input", () => ($("c-own-v").textContent = $("c-own").value + "%"));
+$("model").addEventListener("change", () => { if (!SETUP.ollama.error) $("txt-llm").textContent = `AI attacker: ${$("model").value} ready`; });
+restore();
+loadSetup();
+</script>
+</body>
+</html>

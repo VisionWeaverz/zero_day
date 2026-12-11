@@ -200,6 +200,7 @@ class OllamaBackend:
         self.model, self.url, self.temperature = model, url.rstrip("/"), temperature
         self.seed, self.timeout, self.plan_timeout = seed, timeout, plan_timeout
         self.history_k, self.max_tokens, self.num_ctx, self.progress = history_k, max_tokens, num_ctx, progress
+        self.on_token = None  # optional callback(text) for each streamed chunk (attacker console)
 
     def ping(self) -> list[str]:
         """Installed model names. Raises if Ollama is not reachable."""
@@ -245,7 +246,10 @@ class OllamaBackend:
                 chunk = json.loads(line)
                 if chunk.get("error"):
                     raise ValueError(f"Ollama error: {chunk['error']}")
-                parts.append(chunk.get("message", {}).get("content", ""))
+                piece = chunk.get("message", {}).get("content", "")
+                parts.append(piece)
+                if self.on_token and piece:
+                    self.on_token(piece)
                 elapsed = time.monotonic() - t0
                 if self.progress and sys.stderr.isatty():
                     print(f"\r  {label}: {len(parts)} tokens, {elapsed:.0f}s", end="", file=sys.stderr, flush=True)
@@ -289,6 +293,12 @@ class Attacker:
         self.backend = backend
         self.fallback = fallback or HeuristicBackend()
         self.strict = strict  # True: fail instead of quietly using heuristic plans
+        # Optional callback(kind, data) for the attacker console: plan_started, plan_ready, plan_failed.
+        self.listener = None
+
+    def _emit(self, kind: str, **data) -> None:
+        if self.listener:
+            self.listener(kind, data)
 
     def propose(self, world: World, history: History, n: int, round_no: int) -> list[tuple[AttackPlan, str]]:
         errors = (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, json.JSONDecodeError)
@@ -303,6 +313,8 @@ class Attacker:
             if len(plans) < n:
                 plans += [(p, "heuristic-fallback") for p, _ in
                           self.fallback.propose(world, history, n - len(plans), round_no)]
+            for i, (p, src) in enumerate(plans[:n]):
+                self._emit("plan_ready", round=round_no, index=i, of=n, plan=p.to_dict(), source=src)
             return plans[:n]
 
         # One LLM call per plan: a slow or broken answer only replaces that one plan.
@@ -310,9 +322,13 @@ class Attacker:
         out: list[tuple[AttackPlan, str]] = []
         failures = 0
         for i in range(n):
+            self._emit("plan_started", round=round_no, index=i, of=n,
+                       model=getattr(self.backend, "model", ""))
             try:
                 out.append((self.backend.propose_one(world, history, round_no, i, n, [p for p, _ in out]),
                             "ollama"))
+                self._emit("plan_ready", round=round_no, index=i, of=n, plan=out[-1][0].to_dict(),
+                           source="ollama")
                 continue
             except errors as exc:
                 if self.strict:
@@ -320,11 +336,17 @@ class Attacker:
                 failures += 1
                 log.warning("round %d plan %d/%d: %s failed (%s); using a heuristic plan",
                             round_no, i + 1, n, self.backend.name, exc)
+                self._emit("plan_failed", round=round_no, index=i, of=n, error=str(exc)[:200])
             out.append((spare[i][0], "heuristic-fallback"))
+            self._emit("plan_ready", round=round_no, index=i, of=n, plan=spare[i][0].to_dict(),
+                       source="heuristic-fallback")
             if failures >= 2 and not any(src == "ollama" for _, src in out):
                 log.warning("round %d: %s keeps failing, using heuristic plans for the rest of the round",
                             round_no, self.backend.name)
-                out += [(p, "heuristic-fallback") for p, _ in spare[len(out):n]]
+                for j, (p, _) in enumerate(spare[len(out):n], start=len(out)):
+                    out.append((p, "heuristic-fallback"))
+                    self._emit("plan_ready", round=round_no, index=j, of=n, plan=p.to_dict(),
+                               source="heuristic-fallback")
                 break
         return out[:n]
 
