@@ -117,6 +117,23 @@ All thresholds live in `backend/app/config.py` and `backend/app/risk.py`.
 | POST | `/pipeline/run?seed=` | regenerate data and re-score |
 | GET | `/meta/rules` | detection rules with MITRE mapping |
 
+## Red team: attacker LLM (offline)
+
+An attacker LLM served locally by **Ollama** (default `granite4`) plans synthetic attacks on the
+synthetic bank, the detection pipeline scores them, and the attacker adapts to what was caught.
+The headline number per round is **records stolen before detection**. It runs offline only, never
+in live monitoring, and produces metadata-only events in the same schema as the rest of the app.
+
+```bash
+cd backend
+ollama pull granite4 && python -m app.redteam check
+python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam   # add --backend heuristic for no LLM
+```
+
+The attacker/defender data contract (scenario and feedback JSON, plug-in interface for the
+defender side) is in [docs/redteam-contract.md](docs/redteam-contract.md), with JSON Schemas in
+`docs/redteam/`.
+
 ## Repo layout
 
 ```
@@ -133,6 +150,7 @@ backend/
     replay.py        NDJSON live replay
     pipeline.py      orchestration + in-memory state
     store.py         optional Postgres persistence
+    redteam/         offline attacker LLM (Ollama), attacker/defender contract, red-team loop
   tests/
 frontend/
   src/

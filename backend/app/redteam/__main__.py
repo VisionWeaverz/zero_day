@@ -1,0 +1,122 @@
+"""Red-team CLI. Run from backend/:
+
+  python -m app.redteam check                       is Ollama up, is the model pulled?
+  python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam
+  python -m app.redteam run --backend heuristic     no LLM needed
+  python -m app.redteam attack --dir runs/x --round 2    write round_02/scenarios.json only
+  python -m app.redteam grade  --dir runs/x --round 2    built-in defender -> round_02/feedback.json
+  python -m app.redteam schema --out ../docs/redteam     dump the JSON Schemas of the contract
+
+`attack` + an external defender writing feedback.json + `attack` again is the file-based loop
+for a defender that lives in another process (see docs/redteam-contract.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+
+from app import config
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m app.redteam")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def common(p, out_flag="--out"):
+        p.add_argument("--backend", default="ollama", choices=["ollama", "heuristic"])
+        p.add_argument("--model", default=None, help="Ollama model (default $OLLAMA_MODEL or granite4)")
+        p.add_argument("--seed", type=int, default=config.SEED, help="synthetic bank seed")
+        p.add_argument("--per-round", type=int, default=6)
+        p.add_argument("--strict", action="store_true",
+                       help="stop if Ollama fails instead of filling in with heuristic plans")
+
+    p = sub.add_parser("run", help="full loop with the built-in defender")
+    common(p)
+    p.add_argument("--rounds", type=int, default=5)
+    p.add_argument("--out", default="runs/redteam")
+
+    p = sub.add_parser("attack", help="write one round of scenarios using earlier feedback in --dir")
+    common(p)
+    p.add_argument("--dir", required=True)
+    p.add_argument("--round", type=int, required=True)
+
+    p = sub.add_parser("grade", help="score a round with the built-in defender, or grade external feedback")
+    p.add_argument("--dir", required=True)
+    p.add_argument("--round", type=int, required=True)
+    p.add_argument("--seed", type=int, default=config.SEED)
+    p.add_argument("--external", action="store_true",
+                   help="feedback.json already written by another defender: only fill the metrics")
+
+    sub.add_parser("check", help="check Ollama").add_argument("--model", default=None)
+    sub.add_parser("schema", help="write JSON Schemas").add_argument("--out", default="../docs/redteam")
+
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+
+    from app.redteam import attacker as atk, loop
+    from app.redteam.contract import FEEDBACK_SCHEMA, SCENARIO_SCHEMA
+    from app.redteam.defender import PipelineDefender
+    from app.redteam.plan import plan_schema
+
+    if a.cmd == "check":
+        b = atk.OllamaBackend(model=a.model or atk.OLLAMA_MODEL)
+        try:
+            models = b.ping()
+        except Exception as exc:  # noqa: BLE001
+            print(f"Ollama not reachable at {b.url}: {exc}\nStart it with `ollama serve`.")
+            return 1
+        ok = any(m == b.model or m.split(":")[0] == b.model for m in models)
+        print(f"Ollama up at {b.url}. Models: {', '.join(models) or 'none'}")
+        print("Model ready." if ok else f"Model {b.model} missing: run `ollama pull {b.model}`")
+        return 0 if ok else 1
+
+    if a.cmd == "schema":
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for name, s in {"scenario": SCENARIO_SCHEMA, "feedback": FEEDBACK_SCHEMA,
+                        "attack-plan": plan_schema()}.items():
+            (out / f"{name}.schema.json").write_text(json.dumps(s, indent=2) + "\n")
+        print(f"wrote schemas to {out}")
+        return 0
+
+    if a.cmd == "run":
+        metrics, _ = loop.run(atk.make_attacker(a.backend, a.model, seed=a.seed, strict=a.strict), rounds=a.rounds,
+                              per_round=a.per_round, out_dir=a.out, seed=a.seed)
+        print((Path(a.out) / "report.md").read_text())
+        return 0
+
+    d = Path(a.dir)
+    rdir = d / f"round_{a.round:02d}"
+    if a.cmd == "attack":
+        world = loop.build_world(a.seed)
+        history = atk.History()
+        for r in range(1, a.round):
+            prev = d / f"round_{r:02d}"
+            if (prev / "feedback.json").exists():
+                sc = loop.read_scenarios(prev / "scenarios.json")
+                history.add(sc, loop.grade_all(sc, loop.read_feedback(prev / "feedback.json")))
+        scenarios = atk.make_attacker(a.backend, a.model, seed=a.seed, strict=a.strict).round(world, history, a.per_round, a.round)
+        loop.write_json(rdir / "scenarios.json", scenarios)
+        print(f"wrote {len(scenarios)} scenarios to {rdir / 'scenarios.json'}")
+        return 0
+
+    if a.cmd == "grade":
+        scenarios = loop.read_scenarios(rdir / "scenarios.json")
+        if a.external:
+            fb = loop.read_feedback(rdir / "feedback.json")
+        else:
+            fb = PipelineDefender(a.seed).evaluate(loop.build_world(a.seed), scenarios)
+        fb = loop.grade_all(scenarios, fb)
+        loop.write_json(rdir / "feedback.json", fb)
+        m = loop.round_metrics(a.round, scenarios, fb)
+        print(json.dumps(m.__dict__, indent=1))
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZeroLeak red-team scenario",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "scenario_id",
+    "round",
+    "target",
+    "plan",
+    "window",
+    "events"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string"
+    },
+    "scenario_id": {
+      "type": "string"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "user_id",
+        "role",
+        "account_kind"
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "description": "see AttackPlan in app/redteam/plan.py"
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ts",
+          "user_id",
+          "event_type",
+          "device",
+          "city",
+          "records",
+          "bytes",
+          "external"
+        ],
+        "properties": {
+          "ts": {
+            "type": "string",
+            "description": "ISO 8601 local time, e.g. 2026-12-10T00:41:12"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "account id (pseudonymised upstream)"
+          },
+          "event_type": {
+            "enum": [
+              "logon",
+              "logoff",
+              "record_access",
+              "email_send",
+              "mail_rule",
+              "archive_create",
+              "file_download"
+            ]
+          },
+          "device": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "set on record_access only"
+          },
+          "records": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "external": {
+            "type": "boolean",
+            "description": "destination is outside the bank"
+          },
+          "recipient": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "address or domain, never a body"
+          },
+          "attachment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "generic name chosen by the compiler"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "fixed label from the compiler"
+          },
+          "ticket_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ticket the access claims to be for; may be fake. Verify it."
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "attacker's own label. Defenders must ignore it."
+          }
+        }
+      }
+    },
+    "attacker": {
+      "type": "object"
+    },
+    "world": {
+      "type": "object"
+    }
+  }
+}

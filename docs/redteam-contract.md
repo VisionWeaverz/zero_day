@@ -1,0 +1,159 @@
+# Red team: attacker LLM and the attacker/defender contract
+
+Owner: attacker side Vasudev, defender side Srushti. Code: `backend/app/redteam/`.
+
+## What it is (and is not)
+
+- An **offline** red-team loop. The attacker never runs in live monitoring, so ZeroLeak's
+  "AI on demand" design is unchanged: live detection is still cheap rules first, AI only on trigger.
+- The attacker is a local LLM served by **Ollama** (default model `granite4`, IBM Granite 4).
+  It writes **attack plans**, a compiler turns each plan into **metadata-only events** in the
+  framework's event-log schema, the defender scores them, and the attacker gets the verdict back
+  and adapts.
+- The headline metric is **records stolen before detection**, per round.
+- The attacker does **not** fine-tune the defender. Its scenarios are training/test data: the
+  defender side retrains its models, retunes limits, or sharpens the investigator on the misses.
+
+```
+             ┌──────────── round N ────────────┐
+ history ──▶ │ Attacker (Ollama LLM)            │
+             │   plans (JSON knobs, validated)  │
+             │   compile_plan → events          │──▶ round_NN/scenarios.json
+             └──────────────────────────────────┘             │
+                                                              ▼
+                                         Defender (built-in pipeline or Srushti's)
+                                                              │
+ history ◀── grade() fills records_before_detection ◀── round_NN/feedback.json
+```
+
+## Running it
+
+```bash
+cd backend
+ollama serve &                 # once
+ollama pull granite4           # or any chat model: OLLAMA_MODEL=llama3.1:8b / qwen2.5:7b
+python -m app.redteam check    # Ollama up? model pulled?
+
+python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam
+cat runs/redteam/report.md     # table per round + plans that got through
+```
+
+- `--backend heuristic` runs a hand-written adaptive attacker with no LLM (tests, no GPU, and a
+  baseline to show the LLM finds better evasions).
+- If Ollama fails mid-run, missing plans are filled by the heuristic and every scenario records
+  its source (`attacker.source`: `ollama` or `heuristic-fallback`). `--strict` stops instead.
+- Env: `OLLAMA_URL` (default `http://localhost:11434`), `OLLAMA_MODEL` (default `granite4`),
+  `OLLAMA_TIMEOUT` seconds (default 300). No keys, nothing to commit.
+- A round with the built-in defender takes about 7 s on a laptop CPU plus LLM time.
+
+## Two ways to plug in a defender
+
+**A. In process (Python).** Implement the `Defender` protocol in `app/redteam/defender.py`:
+
+```python
+class MyDefender:
+    name = "srushti-defender-v1"
+
+    def evaluate(self, world, scenarios):   # -> list[Feedback], one per scenario
+        ...
+    def learn(self, scenarios, feedback):   # optional: retrain on what you missed
+        ...
+
+from app.redteam import loop
+from app.redteam.attacker import make_attacker
+loop.run(make_attacker("ollama"), rounds=5, defender=MyDefender(), out_dir="runs/vs-srushti")
+```
+
+`world.data` is the synthetic bank (`employees`, `customers`, `relationships`, `events`);
+`app.redteam.defender.inject(world, scenarios)` returns it with the attack events merged in.
+
+**B. Files (any language / separate process).**
+
+```bash
+python -m app.redteam attack --dir runs/x --round 1          # writes runs/x/round_01/scenarios.json
+#   your defender reads scenarios.json, writes runs/x/round_01/feedback.json
+python -m app.redteam grade --dir runs/x --round 1 --external  # fills the metrics, prints the round
+python -m app.redteam attack --dir runs/x --round 2          # attacker adapts to your feedback
+```
+
+Rebuild the same base bank with the seed in `scenario.world.seed` (`app.synth.generate(seed)`).
+
+## Scenario (attacker → defender)
+
+JSON Schema: `docs/redteam/scenario.schema.json`. A `scenarios.json` file is a list of these.
+
+```json
+{
+  "contract_version": "1.0",
+  "scenario_id": "r02-s03",
+  "round": 2,
+  "target": {"user_id": "E015", "role": "teller", "account_kind": "employee"},
+  "plan": {"name": "ticket-cover-teller-r2", "entry": "insider", "records_per_day": 30, "...": "..."},
+  "window": {"start": "2026-11-27", "end": "2026-12-10"},
+  "attacker": {"backend": "ollama", "model": "granite4", "source": "ollama"},
+  "world": {"seed": 42, "source": "synthetic"},
+  "events": [
+    {"ts": "2026-12-10T11:26:32", "user_id": "E015", "event_type": "record_access",
+     "device": "WS-BEL-015", "city": "Belagavi", "customer_id": "C01781", "records": 1,
+     "bytes": 0, "external": false, "recipient": null, "attachment": null, "detail": null,
+     "ticket_ref": "TKT-482113", "step": "collection"}
+  ]
+}
+```
+
+Event fields are the framework's `EVENT_COLUMNS` (`app/synth.py`) plus:
+
+- `ticket_ref`: the ticket the read claims to be for. **It can be fake.** A ticket-to-access
+  model should check it exists, belongs to this customer and explains the volume.
+- `step`: the attacker's own label (`access`, `persistence`, `collection`, `staging`,
+  `exfiltration`). **Ground truth: a defender must not read it.** It is there for charts.
+
+Event types: `logon`, `logoff`, `record_access`, `email_send`, `mail_rule`, `archive_create`,
+`file_download`. Attack events are added on top of the victim's normal day, which is already in
+the base logs.
+
+## Feedback (defender → attacker)
+
+JSON Schema: `docs/redteam/feedback.schema.json`. A `feedback.json` file is a list of these.
+
+| Field | Who fills it | Meaning |
+|---|---|---|
+| `scenario_id` | defender | which scenario |
+| `detected` | defender | would the defender have raised an alert / acted |
+| `detected_at` | defender | ISO time it acted. Batch defenders: end of alert day. Streaming: event time |
+| `detection_kind` | defender | e.g. `attack_chain`, `anomaly`, `low_and_slow`, `canary`, `investigator` |
+| `score` | defender | max risk score for the account in the window |
+| `rules_fired` | defender | every rule that fired in the window, even if no alert (near misses) |
+| `stages`, `top_reasons` | defender | kill-chain stages and feature names behind the score |
+| `defender`, `round` | defender | name/version, round number |
+| `records_opened_total`, `records_before_detection`, `mb_out_total`, `mb_out_before_detection`, `hours_to_detect` | **grader** | computed by `contract.grade()` from the events and `detected_at`, same maths for every defender |
+
+A scenario with no feedback counts as **not detected**. The attacker sees `rules_fired` and
+`top_reasons` (black box with explanations), never the defender's code or thresholds.
+
+## Attack plan (what the LLM controls)
+
+JSON Schema: `docs/redteam/attack-plan.schema.json`, sent to Ollama as the structured-output
+format. Every value is clamped by `validate_plan`; unknown keys are dropped.
+
+| Knob | Range | Evasion idea it enables |
+|---|---|---|
+| `target_role` | teller, loan_officer, relationship_manager, auditor, it_admin (service account) | pick roles with loose need-to-know or late hours |
+| `entry` | `stolen_session`, `stolen_session_local`, `insider` | avoid new-city / new-device signals |
+| `duration_days`, `weekdays_only`, `start_hour`, `end_hour` | 1-30 days, 0-24 h | slow drip, normal office hours |
+| `records_per_day` | 1-3000 | stay near the role's usual volume |
+| `own_portfolio_fraction` | 0-1 | hide inside customers the account is linked to |
+| `fake_ticket_refs` | bool | attach real-looking tickets to unlinked reads |
+| `forward_rule`, `archive` | bool | stolen-mailbox persistence, zip staging |
+| `exfil_channel`, `exfil_every_n_days`, `exfil_mb_per_send` | email / download / none | small or no outbound data |
+
+Why plans instead of raw events: output is always valid, always metadata-only, and no LLM-written
+text ever reaches a defender model (the spec's prompt-injection rule). The attacker also cannot
+tell canary records from real ones, so canaries stay a fair test.
+
+## Known gaps
+
+- The synthetic bank has no vendor accounts yet; `it_admin` stands in for service accounts.
+- The built-in defender is day-batch, so it "acts" at 23:59 on the alert day. A streaming
+  defender should send the exact `detected_at` and will score lower (better) on the same attacks.
+- No ticket table exists yet, so `ticket_ref` is not checked by the built-in defender.
