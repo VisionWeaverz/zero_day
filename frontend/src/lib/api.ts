@@ -301,6 +301,29 @@ export type RedTeamRun = {
   started: string;
   rounds: RedTeamRound[];
   escaped?: { round: number; scenario_id: string; plan: string; role: string; entry: string; records: number; rules_fired: string[] }[];
+  attacks?: RedTeamAttack[];
+};
+
+/** One attack in a run, caught or not (runs recorded before this field existed don't have it). */
+export type RedTeamAttack = {
+  round: number;
+  scenario_id: string;
+  plan: string;
+  role: string;
+  entry: string;
+  records_per_day?: number;
+  duration_days?: number;
+  exfil_channel?: string;
+  source?: string | null;
+  detected: boolean;
+  caught_by?: string | null;
+  stages: string[];
+  hours_to_detect?: number | null;
+  records_opened: number;
+  records: number;
+  mb_out: number;
+  score?: number | null;
+  rules_fired: string[];
 };
 
 export const getRedTeamRuns = () => request<{ enabled: boolean; items: RedTeamRun[] }>("/redteam/runs");

@@ -42,6 +42,10 @@ def test_remote_attacker_runs_rounds_over_the_api(client, monkeypatch, tmp_path)
     runs = client.get("/redteam/runs").json()["items"]
     run = client.get(f"/redteam/runs/{runs[0]['run_id']}").json()
     assert run["label"] == "t" and len(run["rounds"]) == 2
+    # Every attack, caught or not, is kept for the analyst view; the run list stays light.
+    assert {x["round"] for x in run["attacks"]} == {1, 2}
+    assert sum(x["detected"] for x in run["attacks"]) == sum(r["detected"] for r in run["rounds"])
+    assert "attacks" not in runs[0]
     assert (tmp_path / runs[0]["run_id"] / "metrics.json").exists()
     # The learning defender is the default: its limits and change log reach the dashboard.
     assert run["defender_kind"] == "learning" and run["defender"] == "zeroleak-learning-defender"

@@ -10,15 +10,15 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatTile } from "@/components/StatTile";
 import { WorkGatePanel } from "@/components/WorkGatePanel";
 import { getRedTeamRun, getRedTeamRuns, roleLabel, type DefenderState, type RedTeamRound, type RedTeamRun } from "@/lib/api";
+import { useViewMode } from "@/lib/viewMode";
+import { STAGE_LABEL, type RedTeamAttack } from "@/lib/api";
 import { ACTION_LABEL, ENTRY_LABEL, limitLabel, ruleLabel, runKindLabel, VERDICT_LABEL } from "@/lib/labels";
 
 const n = (v: number) => v.toLocaleString();
 const sum = (rs: RedTeamRound[], f: (r: RedTeamRound) => number) => rs.reduce((a, r) => a + f(r), 0);
 const fmt = (v: number | undefined) => (v == null ? "–" : Number.isInteger(v) ? v.toLocaleString() : String(Number(v.toFixed(2))));
 
-const WHAT =
-  "A second computer plays a criminal and tries to steal customer data from a made-up bank. ZeroLeak tries to stop it. " +
-  "After every round, ZeroLeak studies the attacks it missed and tightens its checks. Nothing here touches real data.";
+const WHAT = "An AI plays a criminal and tries to steal customer files from a made-up bank. ZeroLeak tries to stop it, and learns after every round. No real data.";
 
 const AI_HELP =
   "Simple rules check every action, all the time, at almost no cost. The AI is only asked to look closer when a rule is tripped. " +
@@ -38,6 +38,7 @@ function aiUse(rounds: RedTeamRound[]) {
 }
 
 export function RedTeamPage() {
+  const mode = useViewMode();
   const runs = useQuery({ queryKey: ["redteam-runs"], queryFn: getRedTeamRuns, refetchInterval: 5_000 });
   const [runId, setRunId] = useState<string | null>(null);
   const items = runs.data?.items ?? [];
@@ -112,7 +113,16 @@ export function RedTeamPage() {
   const fell = last.records_stolen_before_detection < first.records_stolen_before_detection;
   const allCaught = last.detected === last.scenarios;
 
-  const story = (
+  const saved = first.records_stolen_before_detection + first.records_stolen_undetected - (last.records_stolen_before_detection + last.records_stolen_undetected);
+  const story =
+    mode === "manager" ? (
+      <>
+        <strong>
+          {n(tried)} attacks tried. {n(stopped)} stopped.
+        </strong>{" "}
+        {rounds.length > 1 && fell ? `Files lost fell from ${n(first.records_stolen_before_detection)} to ${n(last.records_stolen_before_detection)}.` : null}
+      </>
+    ) : (
     <>
       The test attacker tried <strong>{n(tried)} attacks</strong> over {rounds.length} {rounds.length === 1 ? "round" : "rounds"}.{" "}
       {learns ? "ZeroLeak" : "The old system"} stopped <strong>{n(stopped)}</strong> of them.{" "}
@@ -136,6 +146,36 @@ export function RedTeamPage() {
       ) : null}
     </>
   );
+
+  if (mode === "manager")
+    return (
+      <div className="space-y-7">
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatTile big label="Attacks tried" value={n(tried)} hint={`${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}`} />
+          <StatTile big label="Attacks stopped" value={n(stopped)} tone={stopped === tried ? "var(--ok)" : undefined} hint={stopped === tried ? "every one" : `${n(tried - stopped)} got through`} />
+          {rounds.length > 1 && saved > 0 ? (
+            <StatTile big label="Files saved" value={n(saved)} tone="var(--ok)" hint="fewer lost in the last round than the first" />
+          ) : (
+            <StatTile big label="Files lost, last round" value={n(last.records_stolen_before_detection + last.records_stolen_undetected)} hint={rounds.length > 1 ? "no drop yet" : "run more rounds to see it learn"} />
+          )}
+        </div>
+        <section className="panel p-5">
+          <h2>Customer files lost, round by round</h2>
+          <p className="muted mb-3 text-sm">Lower is better.</p>
+          <LineChart
+            labels={rounds.map((x) => `Round ${x.round}`)}
+            yMax={Math.ceil((Math.max(100, ...rounds.map((x) => x.records_stolen_before_detection + x.records_stolen_undetected)) * 1.1) / 500) * 500}
+            yTitle="Customer files"
+            series={[{ label: "Files lost", data: rounds.map((x) => x.records_stolen_before_detection + x.records_stolen_undetected), color: C.red, fill: true }]}
+          />
+        </section>
+        <AnalystDetails title="Try the work check: files without approved work are blocked">
+          <WorkGatePanel />
+        </AnalystDetails>
+        <p className="muted text-sm">Switch to Analyst view (top right) for every round, every attack and what ZeroLeak changed.</p>
+      </div>
+    );
 
   return (
     <div className="space-y-7">
@@ -253,7 +293,14 @@ export function RedTeamPage() {
         )}
       </section>
 
-      <AnalystDetails>
+      <RoundTable rounds={rounds} />
+      {r.attacks?.length ? (
+        <AttackTable attacks={r.attacks} />
+      ) : (
+        <p className="muted panel p-4 text-sm">The per-attack table appears for test runs started after this update. This run only kept the attacks that got through (shown above).</p>
+      )}
+
+      <AnalystDetails open title="Tuning, limits and run details">
         <AnalystRunInfo r={r} />
         {r.defender_state ? <AnalystLearning ds={r.defender_state} /> : null}
         {r.escaped?.length ? (
@@ -292,6 +339,116 @@ export function RedTeamPage() {
         ) : null}
       </AnalystDetails>
     </div>
+  );
+}
+
+function RoundTable({ rounds }: { rounds: RedTeamRound[] }) {
+  return (
+    <section className="panel p-5">
+      <h2 className="mb-3">Every round</h2>
+      <div className="overflow-x-auto">
+        <table className="table text-sm">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Caught</th>
+              <th className="text-right">Files opened</th>
+              <th className="text-right">Lost before alarm</th>
+              <th className="text-right">Lost, never caught</th>
+              <th className="text-right">Biggest single loss</th>
+              <th className="text-right">Hours to catch</th>
+              <th className="text-right">AI wake-ups</th>
+              <th className="text-right">Limits tightened</th>
+              <th className="text-right">False alarms</th>
+              <th>Best attack</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rounds.map((x) => (
+              <tr key={x.round}>
+                <td>{x.round}</td>
+                <td className={x.detected === x.scenarios ? "font-semibold text-[var(--ok)]" : "font-semibold text-[var(--critical)]"}>
+                  {x.detected}/{x.scenarios}
+                </td>
+                <td className="text-right tabular-nums">{n(x.records_opened)}</td>
+                <td className="text-right tabular-nums">{n(x.records_stolen_before_detection)}</td>
+                <td className="text-right tabular-nums">{n(x.records_stolen_undetected)}</td>
+                <td className="text-right tabular-nums">{n(x.max_records_before_detection)}</td>
+                <td className="text-right tabular-nums">{x.mean_hours_to_detect != null ? x.mean_hours_to_detect.toFixed(1) : "–"}</td>
+                <td className="text-right tabular-nums">
+                  {x.defender_ai_wakeup_pct != null ? `${x.defender_ai_wakeup_pct}%` : "–"}
+                  {x.defender_ai_wakeups != null ? <span className="muted"> ({x.defender_ai_wakeups})</span> : null}
+                </td>
+                <td className="text-right tabular-nums">{x.defender_policy_changes ?? "–"}</td>
+                <td className="text-right tabular-nums">{x.defender_false_alarm_accounts ?? "–"}</td>
+                <td className="mono text-xs">{x.best_plan || "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const CHANNEL: Record<string, string> = { email: "email", download: "download", none: "nothing sent" };
+
+function AttackTable({ attacks }: { attacks: RedTeamAttack[] }) {
+  const rows = [...attacks].sort((a, b) => a.round - b.round || a.scenario_id.localeCompare(b.scenario_id));
+  return (
+    <section className="panel p-5">
+      <h2 className="mb-1">Every attack</h2>
+      <p className="muted mb-3 text-sm">The plan the AI attacker wrote, whether ZeroLeak caught it, at which step, and what had leaked by then.</p>
+      <div className="overflow-x-auto">
+        <table className="table text-sm">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Plan</th>
+              <th>Account · entry</th>
+              <th>Pace</th>
+              <th>Result</th>
+              <th>Steps it saw</th>
+              <th className="text-right">Files lost</th>
+              <th className="text-right">MB out</th>
+              <th>Rules fired</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((a) => (
+              <tr key={`${a.round}-${a.scenario_id}`}>
+                <td>{a.round}</td>
+                <td>
+                  <span className="mono text-xs">{a.plan}</span>
+                  {a.source ? <div className="muted text-xs">by {a.source}</div> : null}
+                </td>
+                <td>
+                  {roleLabel(a.role)}
+                  <div className="muted text-xs">{ENTRY_LABEL[a.entry] ?? a.entry}</div>
+                </td>
+                <td className="text-xs">
+                  {a.records_per_day != null ? `${n(a.records_per_day)}/day` : "–"}
+                  {a.duration_days != null ? ` · ${a.duration_days} d` : ""}
+                  {a.exfil_channel ? <div className="muted">{CHANNEL[a.exfil_channel] ?? a.exfil_channel}</div> : null}
+                </td>
+                <td className={a.detected ? "font-semibold text-[var(--ok)]" : "font-semibold text-[var(--critical)]"}>{a.detected ? "Caught" : "Got through"}</td>
+                <td className="text-xs">
+                  {a.stages.map((st) => STAGE_LABEL[st] ?? st).join(" → ") || "–"}
+                  {a.detected && a.caught_by ? <div className="muted">alert: {a.caught_by.replace(/_/g, " ")}</div> : null}
+                  {a.detected && a.hours_to_detect != null ? <div className="muted">after {a.hours_to_detect.toFixed(1)} h</div> : null}
+                </td>
+                <td className="text-right tabular-nums">
+                  {n(a.records)}
+                  <span className="muted"> / {n(a.records_opened)}</span>
+                </td>
+                <td className="text-right tabular-nums">{a.mb_out}</td>
+                <td className="muted text-xs">{a.rules_fired.map(ruleLabel).join("; ") || "none"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

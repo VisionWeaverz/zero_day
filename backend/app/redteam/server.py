@@ -141,7 +141,7 @@ def create_run(body: RunIn, x_api_key: str | None = Header(None), authorization:
         _runs[run_id] = {"run_id": run_id, "label": _clean_text(body.label, 80),
                          "attacker": {k: _clean_text(v) for k, v in body.attacker.items()},
                          "defender": getattr(defender, "name", "custom"), "defender_kind": kind,
-                         "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "rounds": [], "escaped": [],
+                         "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "rounds": [], "escaped": [], "attacks": [],
                          "learning": [], "defender_state": _state(defender)}
     return {"run_id": run_id}
 
@@ -197,6 +197,21 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
              "role": x.scenario.target["role"], "entry": x.scenario.plan.get("entry"),
              "records": x.feedback.records_before_detection, "rules_fired": x.feedback.rules_fired}
             for x in h.items if not x.feedback.detected]
+        # Every attack this round, caught or not, for the analyst view of the results page.
+        run["attacks"] = [e for e in run.get("attacks", []) if e["round"] != body.round] + [
+            {"round": body.round, "scenario_id": x.scenario.scenario_id, "plan": x.scenario.plan.get("name"),
+             "role": x.scenario.target["role"], "entry": x.scenario.plan.get("entry"),
+             "records_per_day": x.scenario.plan.get("records_per_day"),
+             "duration_days": x.scenario.plan.get("duration_days"),
+             "exfil_channel": x.scenario.plan.get("exfil_channel"),
+             "source": (x.scenario.attacker or {}).get("source"),
+             "detected": x.feedback.detected, "caught_by": x.feedback.detection_kind,
+             "stages": x.feedback.stages, "hours_to_detect": x.feedback.hours_to_detect,
+             "records_opened": x.feedback.records_opened_total,
+             "records": x.feedback.records_before_detection,
+             "mb_out": round(x.feedback.mb_out_before_detection, 2), "score": x.feedback.score,
+             "rules_fired": x.feedback.rules_fired}
+            for x in h.items]
     log.info("red-team run %s round %d: %d/%d caught", run_id, body.round, m.detected, m.scenarios)
 
     out_sc = []
@@ -217,7 +232,7 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
 @router.get("/runs")
 def list_runs():
     with _lock:
-        runs = [{k: v for k, v in r.items() if k not in ("escaped", "learning", "defender_state")}
+        runs = [{k: v for k, v in r.items() if k not in ("escaped", "attacks", "learning", "defender_state")}
                 for r in _runs.values()]
     return {"enabled": bool(_api_key()), "items": sorted(runs, key=lambda r: r["started"], reverse=True)}
 
