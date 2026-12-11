@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ZeroLeak · One screen, two depths (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:wght@500;600;700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#eef2f7;--panel:#f9fafc;--panel2:#f1f4f8;--fg:#101921;--muted:#4a5868;--border:#dce3ec;--strong:#c3cdd9;--blue:#0b5cc0;--accent:#0a66d1;--soft:#e3edfb;
+--crit:#c62828;--critsoft:#fbe9e9;--high:#c2410c;--highsoft:#fdeee4;--ok:#137333;--oksoft:#e4f4e9;--shadow:0 12px 28px rgba(5,51,100,.08);--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:#e4e9f0;color:var(--fg);font:15px/1.5 Mulish,system-ui,sans-serif}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;margin:0}
+.doc{max-width:1180px;margin:0 auto;padding:32px 24px 60px}
+.doc>h1{font-size:2rem;font-weight:600}.lead{font-size:1.1rem;color:var(--muted);max-width:820px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.opt{padding:16px}.opt h3{font-size:1rem;margin-bottom:4px}.tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px}
+.yes{background:var(--oksoft);color:var(--ok)}.part{background:#fbf3dc;color:#8a5a00}.no{background:var(--critsoft);color:var(--crit)}
+.sec{margin-top:40px}.sec>h2{font-size:1.35rem;margin-bottom:6px}.sec>p{color:var(--muted);margin:0 0 14px;max-width:860px}
+/* mock frame */
+.frame{border-radius:12px;overflow:hidden;border:1px solid var(--strong);box-shadow:0 20px 40px rgba(5,51,100,.14);background:var(--bg)}
+.chrome{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#dde3ea;font-size:.78rem;color:var(--muted)}.chrome i{width:10px;height:10px;border-radius:50%;background:#c3cdd9;display:inline-block}
+.top{background:var(--blue);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px}
+.logo{font-family:Montserrat;font-weight:600}.nav{display:flex;gap:4px;margin-left:24px}.nav span{padding:6px 14px;border-radius:99px;font-weight:700;color:#dbe8fb}.nav span.on{background:#fff;color:var(--blue)}
+.switch{margin-left:auto;display:inline-flex;background:rgba(255,255,255,.15);border-radius:99px;padding:3px}
+.switch button{border:0;background:transparent;color:#fff;font:700 .85rem Mulish;padding:6px 14px;border-radius:99px;cursor:pointer}.switch button.on{background:#fff;color:var(--blue)}
+.hero{background:linear-gradient(135deg,#0b5cc0,#0a4ea6);color:#fff;padding:22px 22px 54px;clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),0 100%)}
+.hero h1{font-size:1.7rem;font-weight:500}.hero p{color:#dbe8fb;margin:4px 0 0}
+.body{padding:0 22px 22px;margin-top:-40px;position:relative}
+.take{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--crit);border-radius:10px;padding:12px 16px;box-shadow:var(--shadow);font-size:1.02rem}
+.take.good{border-left-color:var(--ok)}
+.case{background:var(--panel);border:1px solid var(--border);border-left:6px solid var(--crit);border-radius:10px;padding:14px 16px;margin-top:12px}
+.case .u{font-size:.82rem;font-weight:700;color:var(--crit)}.case p{margin:4px 0 10px;font-size:1.05rem}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 14px;font-weight:700;font-size:.85rem;border:1px solid var(--strong);background:var(--panel)}
+.btn.red{background:var(--crit);border-color:var(--crit);color:#fff}.btn.blue{background:var(--accent);border-color:var(--accent);color:#fff}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.num{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
+.num b{display:block;font:700 2rem Montserrat}.num span{color:var(--muted);font-size:.85rem}
+details.more{margin-top:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px}details.more>summary{padding:10px 14px;font-weight:700;color:var(--accent);cursor:pointer}
+details.more>div{padding:0 14px 12px;color:var(--muted);font-size:.88rem}
+/* analyst */
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}.chip{font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--strong)}
+.chip.on{background:var(--soft);border-color:var(--accent);color:var(--accent)}.dd{font-size:.78rem;padding:4px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--strong)}
+table{width:100%;border-collapse:collapse;font-size:.82rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:10px}
+th{background:var(--panel2);text-align:left;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;padding:7px 8px}td{padding:7px 8px;border-top:1px solid var(--border);vertical-align:top}
+tr.sel td{background:var(--soft)}.sev{font-weight:800;font-size:.72rem;padding:2px 7px;border-radius:99px}.sev.c{background:var(--critsoft);color:var(--crit)}.sev.h{background:var(--highsoft);color:var(--high)}
+.mono{font-family:var(--mono);font-size:.78rem}.bar{height:6px;border-radius:9px;background:var(--border);width:70px;display:inline-block;vertical-align:middle}.bar i{display:block;height:6px;border-radius:9px;background:var(--crit)}
+.split{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);padding:0 12px}.tabs span{padding:8px 10px;font-weight:700;font-size:.82rem;color:var(--muted)}.tabs span.on{color:var(--accent);border-bottom:3px solid var(--accent)}
+.pane{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden}.pane .in{padding:12px;font-size:.85rem}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--strong)}.tl li{position:relative;margin:0 0 9px}.tl li::before{content:"";position:absolute;left:-25px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--crit)}
+.tl .t{font-family:var(--mono);font-size:.74rem;color:var(--muted);font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:.8rem}.kv b{color:var(--muted);font-weight:700}
+.raw{font-family:var(--mono);font-size:.72rem;background:#101921;color:#d8e2ee;border-radius:8px;padding:8px;white-space:pre;overflow:hidden}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}.callout{border-left:4px solid var(--accent);background:var(--soft);padding:10px 14px;border-radius:8px;margin-top:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;margin-top:10px}.legend span b{color:var(--accent)}
+.hidden{display:none!important}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.lv{padding:12px;border-radius:10px;background:var(--panel);border:1px solid var(--border)}.lv b{display:block;font-family:Montserrat}
+.lv small{color:var(--muted)}.lv.m{border-top:4px solid var(--ok)}.lv.a{border-top:4px solid var(--accent)}
+@media(max-width:900px){.grid2,.grid3,.split,.levels{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>One screen, two depths</h1>
+  <p class="lead">ZeroLeak is used by two kinds of people. <b>Managers</b> need to see at a glance whether anything is wrong and what to do about it. <b>Security analysts</b> need every piece of evidence. This mockup shows one design that serves both: <b>one app, with the same pages and the same order, and a Manager / Analyst switch that sets how much is open by default.</b> Use the switch in each mock below to flip between the two views.</p>
+  <p class="note">This is a design mockup, not the live app. Names and the headline numbers match the demo data, but some details (times, scores, event counts) are illustrative.</p>
+
+  <div class="sec">
+    <h2>The options I weighed</h2>
+    <div class="grid2">
+      <div class="card opt"><span class="tag yes">Use it</span><h3>Summary first, then drill down</h3>Every page starts with one sentence and one action, and the detail sits underneath. Managers stop reading after the first line; analysts keep scrolling. It works for both and is the basis of this design.</div>
+      <div class="card opt"><span class="tag yes">Use it</span><h3>Manager / Analyst switch</h3>The pages are the same, but the switch decides what starts open. In Manager view the detail is folded away. In Analyst view the case list becomes a table and evidence panels start open. The choice is remembered for each person, and the URLs are the same, so a manager can send a case link to an analyst.</div>
+      <div class="card opt"><span class="tag yes">Use it</span><h3>Fold-out sections ("Details for analysts")</h3>Best for the long technical parts: rules, MITRE codes, raw events and the report draft. Their headings are always visible, so an analyst can see the detail exists and is one click away.</div>
+      <div class="card opt"><span class="tag part">Use with care</span><h3>Dropdowns</h3>Dropdowns are good for <b>choices</b>: filters (level, branch, type), sorting, picking a test run, and secondary actions such as "More actions ▾". They hurt when they hide <b>information</b>, because nobody can see what's inside without clicking, which slows analysts down and adds clicks for managers. In this design, dropdowns hold choices only and never evidence.</div>
+      <div class="card opt"><span class="tag part">Use with care</span><h3>Side drawer</h3>Clicking a row in the analyst table opens a case preview on the right without leaving the list, so analysts can work through a queue quickly. Managers don't need it, so Manager view opens the full case page instead.</div>
+      <div class="card opt"><span class="tag no">Avoid</span><h3>Two separate apps or dashboards</h3>Separate apps mean double the maintenance, and the two sides drift apart. A manager and an analyst would no longer be looking at the same screen when they talk about the same case.</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>How deep each view goes</h2>
+    <p>Each case has four layers of detail. The switch only changes how many of them start open; nothing is removed in either view.</p>
+    <div class="levels">
+      <div class="lv m"><b>1 · The sentence</b><small>"A loan officer in Bengaluru opened 1,200 customer files with no reason and emailed 24 MB out." Plus the Lock button.</small><div class="note"><b style="color:var(--ok)">Manager:</b> open<br/><b style="color:var(--accent)">Analyst:</b> open</div></div>
+      <div class="lv m"><b>2 · The story</b><small>A plain timeline, "What you should do" and the reporting deadlines.</small><div class="note"><b style="color:var(--ok)">Manager:</b> open<br/><b style="color:var(--accent)">Analyst:</b> open</div></div>
+      <div class="lv a"><b>3 · The evidence</b><small>Rules that fired, how this differs from normal work, the attack graph, the risk score breakdown and MITRE codes.</small><div class="note"><b style="color:var(--ok)">Manager:</b> folded<br/><b style="color:var(--accent)">Analyst:</b> open</div></div>
+      <div class="lv a"><b>4 · The raw data</b><small>Raw events (device, city, recipient, file), the report draft, export, and the model and policy versions.</small><div class="note"><b style="color:var(--ok)">Manager:</b> folded<br/><b style="color:var(--accent)">Analyst:</b> one click (tab)</div></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1 -->
+  <div class="sec" data-screen>
+    <h2>Screen 1 · Today</h2>
+    <p><b>Manager view:</b> one headline, a card for each case and three numbers. <b>Analyst view:</b> the same headline, then a work queue with filters (dropdowns used here, for choices) and a preview drawer.</p>
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i>&nbsp; zeroleak.bank/today</div>
+      <div class="top"><span class="logo">ZeroLeak</span><div class="nav"><span class="on">Today</span><span>Cases</span><span>Does it work?</span></div>
+        <div class="switch"><button class="on" data-v="m">Manager view</button><button data-v="a">Analyst view</button></div></div>
+      <div class="hero"><h1>Your bank needs attention</h1><p>2 people look like they are taking customer files. 1 attempt was blocked automatically.</p></div>
+      <div class="body">
+        <div class="take"><b>2 cases need you today.</b> Each is one sentence with the button to stop it.</div>
+        <div data-m>
+          <div class="case"><div class="u">Likely data theft. Act now. · 10 December</div><p>Arjun Gowda, a loan officer in Bengaluru, logged in from an unfamiliar device in Frankfurt at midnight, opened 1,200 customer files with no work reason and emailed 24 MB outside the bank.</p><span class="btn red">Lock account</span> <span class="btn">See what happened →</span> <span class="btn">More actions ▾</span></div>
+          <div class="case"><div class="u">Likely data theft. Act now. · building for 30 days</div><p>Prakash Gowda, a relationship manager in Bengaluru, has been quietly opening customer files with no work reason for weeks: 697 so far, and 16.8 MB emailed out.</p><span class="btn red">Lock account</span> <span class="btn">See what happened →</span></div>
+          <div class="nums"><div class="num"><b>60</b><span>staff watched, every action</span></div><div class="num"><b style="color:var(--crit)">2,893</b><span>files opened with no work reason, 30 days</span></div><div class="num"><b style="color:var(--ok)">1</b><span>attempt blocked automatically</span></div></div>
+          <details class="more"><summary>▸ Trends and charts</summary><div>Risk across the bank, by day · steps of a theft seen in cases</div></details>
+        </div>
+        <div data-a class="hidden">
+          <div class="filters"><span class="chip on">Open 3</span><span class="chip">Handled 0</span><span class="dd">Level: all ▾</span><span class="dd">Type: all ▾</span><span class="dd">Branch: all ▾</span><span class="dd">Sort: risk ▾</span><span class="dd" style="margin-left:auto">⤓ Export CSV</span></div>
+          <div class="split">
+            <table><thead><tr><th>Level</th><th>Case</th><th>Who</th><th>Score</th><th>Stages</th><th>MITRE</th><th>Age</th></tr></thead><tbody>
+              <tr class="sel"><td><span class="sev c">CRIT</span></td><td>Theft in steps<div class="mono">A-E007-…-attack_chain</div></td><td>E007 · loan officer<div class="mono">Bengaluru</div></td><td>99.6 <span class="bar"><i style="width:99%"></i></span></td><td>5/5</td><td class="mono">T1078 T1114.003 T1213 T1560 T1048</td><td>14 h</td></tr>
+              <tr><td><span class="sev c">CRIT</span></td><td>Slow leak, 30 days<div class="mono">A-E057-…-low_and_slow</div></td><td>E057 · rel. manager<div class="mono">Bengaluru</div></td><td>87 <span class="bar"><i style="width:87%"></i></span></td><td>1/5</td><td class="mono">T1213</td><td>14 h</td></tr>
+              <tr><td><span class="sev h">HIGH</span></td><td>Held: no approved work<div class="mono">ed86f6b5…</div></td><td>unassigned demo</td><td>85 <span class="bar"><i style="width:85%"></i></span></td><td>1/5</td><td class="mono">T1213</td><td>2 h</td></tr>
+            </tbody></table>
+            <div class="pane"><div class="tabs"><span class="on">Preview</span><span>Evidence</span><span>Raw</span></div><div class="in">
+              <b>Arjun Gowda (E007), loan officer, Bengaluru</b><p style="margin:4px 0 8px">Logged in from Frankfurt at midnight, forwarded mail outside, opened 1,200 unlinked files, zipped and emailed 24 MB.</p>
+              <div class="kv"><b>Rules</b><span>suspicious_login +25 · forward_rule +20 · need_to_know +30 · canary +40 · archive +10 · external_send +25</span><b>ML anomaly</b><span>0.97 (x54 records vs usual)</span><b>Device</b><span class="mono">UNKNOWN-LAPTOP-9F</span><b>Recipient</b><span class="mono">archive.backup@protonmail.com</span></div>
+              <div style="margin-top:10px"><span class="btn red">Lock account</span> <span class="btn">Open full case →</span> <span class="btn">Assign ▾</span></div></div></div>
+          </div>
+          <div class="nums"><div class="num"><b>60</b><span>staff · 41,208 events, 30 days</span></div><div class="num"><b style="color:var(--crit)">2,893</b><span>unlinked record opens · 1 canary hit</span></div><div class="num"><b>6.1 s</b><span>last full analysis · rules + ML + LLM</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2 -->
+  <div class="sec" data-screen>
+    <h2>Screen 2 · A case</h2>
+    <p>Both views start with the same sentence, the Lock button and the timeline. Manager view folds the evidence into one bar. Analyst view shows evidence tabs (Evidence, Graph, Raw events, Report) next to the story. Tabs fit better than dropdowns here, because all the tab names stay visible.</p>
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i>&nbsp; zeroleak.bank/cases/A-E007-2026-12-10</div>
+      <div class="top"><span class="logo">ZeroLeak</span><div class="nav"><span>Today</span><span class="on">Cases</span><span>Does it work?</span></div>
+        <div class="switch"><button class="on" data-v="m">Manager view</button><button data-v="a">Analyst view</button></div></div>
+      <div class="hero"><p style="color:#fff;font-weight:700">Likely data theft. Act now.</p><h1>Arjun Gowda, a loan officer in Bengaluru, logged in from Frankfurt at midnight, opened 1,200 customer files with no reason and emailed 24 MB outside the bank.</h1></div>
+      <div class="body">
+        <div class="take"><b>Act now.</b> Lock the account, then tell your security team. <span class="btn red" style="float:right;margin-top:-3px">Lock account</span></div>
+        <div class="split">
+          <div class="pane"><div class="in"><h3 style="margin-bottom:8px">What happened</h3><ul class="tl">
+            <li><div class="t">00:31</div>Logged in from a new laptop in Frankfurt, in the middle of the night</li>
+            <li><div class="t">00:33</div>Set mail to forward outside the bank</li>
+            <li><div class="t">00:40</div>Opened 1,200 customer files with no loan, ticket or visit behind them</li>
+            <li><div class="t">00:42</div>Zipped them into customers_export.zip</li>
+            <li><div class="t">00:43</div>Emailed 24 MB to a private address</li></ul></div></div>
+          <div>
+            <div class="pane" data-m><div class="in"><h3 style="margin-bottom:8px">What you should do</h3>① <b>Lock the account</b>, which stops more data leaving.<br/>② <b>Tell your security team.</b> Don't confront the employee yourself.<br/>③ <b>Report:</b> CERT-In by 12 Dec, 02:09 · DPDP Board by 14 Dec.</div></div>
+            <div class="pane hidden" data-a><div class="tabs"><span class="on">Evidence</span><span>Graph</span><span>Raw events</span><span>Report</span></div><div class="in">
+              <div class="kv"><b>Score</b><span>99.6 = rules 150 pts (capped) + ML 0.97 + 30-day drift</span><b>Rules</b><span>suspicious_login · forward_rule · need_to_know · canary · archive · external_send</span><b>MITRE</b><span class="mono">T1078 · T1114.003 · T1213 · T1560 · T1048</span><b>Vs normal</b><span>1,220 opens vs usual 22 · 24 MB out vs 0</span></div>
+              <div class="raw" style="margin-top:8px">00:43:00 email_send  UNKNOWN-LAPTOP-9F  Frankfurt  → archive.backup@protonmail.com  customers_export.zip  24.0 MB
+00:42:00 archive_create  customers_export.zip  480 MB
+00:40:59 record_access  C04471  linked=false  off_hours=true …</div>
+              <div style="margin-top:8px"><span class="btn">⤓ Export evidence</span> <span class="btn">Actions ▾</span></div></div></div>
+          </div>
+        </div>
+        <details class="more" data-m><summary>▸ Details for analysts: evidence, graph, raw events, report draft</summary><div>Everything in Analyst view lives here, one click away.</div></details>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3 -->
+  <div class="sec" data-screen>
+    <h2>Screen 3 · Does it work?</h2>
+    <p>Manager view tells the story in three steps with one chart. Analyst view adds a table per round, what ZeroLeak changed after each round, and the attacks that got through. A dropdown picks the test run, which is a choice, so a dropdown fits.</p>
+    <div class="frame">
+      <div class="chrome"><i></i><i></i><i></i>&nbsp; zeroleak.bank/proof</div>
+      <div class="top"><span class="logo">ZeroLeak</span><div class="nav"><span>Today</span><span>Cases</span><span class="on">Does it work?</span></div>
+        <div class="switch"><button class="on" data-v="m">Manager view</button><button data-v="a">Analyst view</button></div></div>
+      <div class="hero"><h1>Does it work? We attack ourselves.</h1><p>An AI plays a criminal and tries again and again. ZeroLeak has to catch it.</p></div>
+      <div class="body">
+        <div class="take good"><b>The AI attacker tried 30 ways. ZeroLeak stopped 23,</b> and lost 89% less data by the last round. <span class="dd" style="float:right">Test run: today 15:14 ▾</span></div>
+        <div class="nums"><div class="num"><b style="color:var(--crit)">30</b><span>attacks tried</span></div><div class="num"><b style="color:var(--ok)">23</b><span>stopped by ZeroLeak</span></div><div class="num"><b style="color:var(--accent)">89% less</b><span>data lost, round 1 → 5</span></div></div>
+        <div class="pane" style="margin-top:12px"><div class="in"><b>Customer files lost, round by round</b>
+          <svg viewBox="0 0 600 90" width="100%" height="90" aria-hidden="true"><polyline fill="none" stroke="#c62828" stroke-width="3" points="20,10 160,32 300,58 440,72 580,80"/><g fill="#c62828"><circle cx="20" cy="10" r="4"/><circle cx="160" cy="32" r="4"/><circle cx="300" cy="58" r="4"/><circle cx="440" cy="72" r="4"/><circle cx="580" cy="80" r="4"/></g></svg></div></div>
+        <div data-a class="hidden">
+          <table><thead><tr><th>Round</th><th>Caught</th><th>Files before alarm</th><th>Never caught</th><th>AI woke up</th><th>Checks tightened</th><th>Best attack</th></tr></thead><tbody>
+            <tr><td>1</td><td>3/6</td><td>4,200</td><td>2,600</td><td>6.1%</td><td>2</td><td class="mono">quiet-rm-drip</td></tr>
+            <tr><td>2</td><td>4/6</td><td>2,900</td><td>1,500</td><td>5.4%</td><td>2</td><td class="mono">night-admin</td></tr>
+            <tr><td>5</td><td>6/6</td><td>450</td><td>0</td><td>3.9%</td><td>0</td><td class="mono">—</td></tr></tbody></table>
+          <div class="pane" style="margin-top:10px"><div class="in"><b>What ZeroLeak changed</b><div class="kv" style="margin-top:6px"><b>After round 1</b><span>unlinked_day 20 → 12 · ext_mb_day 2 → 1.2 (false alarms 3 / budget 5)</span><b>After round 2</b><span>unlinked_30d 150 → 90 · vol_7d_mult 2 → 1.4</span></div></div></div>
+        </div>
+        <details class="more" data-m><summary>▸ Round-by-round table, what ZeroLeak changed, attacks that got through</summary><div>Opens the same tables shown in Analyst view.</div></details>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>My recommendation</h2>
+    <div class="callout"><b>Summary first + a Manager / Analyst switch + fold-outs for the deep detail.</b> Dropdowns only for filters, sorting, choosing a test run and "More actions"; never for hiding evidence. Tabs inside the case for the analyst's evidence. For the jury demo, start in Manager view, then flip the switch once to show that every number has evidence behind it. That moment answers "is this just a pretty screen?"</div>
+    <div class="legend"><span><b>Build effort:</b> about half a day on top of PR 10, which already has the Manager layout. The Analyst view reuses what's already in "Details for analysts".</span></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll("[data-screen]").forEach((s) => {
+  s.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => {
+    const a = b.dataset.v === "a";
+    s.querySelectorAll(".switch button").forEach((x) => x.classList.toggle("on", x === b));
+    s.querySelectorAll("[data-a]").forEach((el) => el.classList.toggle("hidden", !a));
+    s.querySelectorAll("[data-m]").forEach((el) => el.classList.toggle("hidden", a));
+  }));
+});
+</script>
+</body>
+</html>
