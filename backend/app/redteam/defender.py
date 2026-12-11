@@ -77,9 +77,15 @@ class PipelineDefender:
 
     def __init__(self, seed: int = config.SEED):
         self.seed = seed
+        self.last_stats: dict = {}
 
     def evaluate(self, world: World, scenarios: list[Scenario]) -> list[Feedback]:
-        days = score(inject(world, scenarios), self.seed)
+        data = inject(world, scenarios)
+        days = score(data, self.seed)
+        # AI on demand: Tier 1 only needs to wake for account-days where a Tier 0 rule tripped.
+        woke = int(sum(bool(h) for h in days.hits))
+        self.last_stats = {"events": int(len(data.events)), "account_days": int(len(days)),
+                           "ai_wakeups": woke, "ai_wakeup_pct": round(100 * woke / max(len(days), 1), 2)}
         out = []
         for s in scenarios:
             start, end = date.fromisoformat(s.window["start"]), date.fromisoformat(s.window["end"])

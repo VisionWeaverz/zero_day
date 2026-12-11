@@ -26,6 +26,9 @@ services:
       REPLAY_STEP_SECONDS: ${REPLAY_STEP_SECONDS:-1.2}
       # Point at unzipped CMU CERT r4.2 CSVs (mounted below) to use real data instead of synthetic.
       CERT_DIR: ${CERT_DIR:-}
+      # Shared key for the remote attacker LLM (red team). Empty = red-team API off.
+      REDTEAM_API_KEY: ${REDTEAM_API_KEY:-}
+      REDTEAM_DEFENDER: ${REDTEAM_DEFENDER:-}
     volumes:
       - ./data/cert:/data/cert:ro
     depends_on:

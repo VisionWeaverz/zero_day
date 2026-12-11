@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from app import config, pipeline, replay, store
 from app.detect import RULES, explainer_name
 from app.response import attack_graph, contain, incident_report
+from app.redteam.server import router as redteam_router
 from app.risk import STAGE_LABEL, STAGES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -30,6 +31,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="ZeroLeak API", version="0.1.0", lifespan=lifespan)
 # The UI normally reaches us same-origin through nginx (/api). CORS is for `npm run dev`.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(redteam_router)
 
 
 def _records(df: pd.DataFrame) -> list[dict[str, Any]]:

@@ -130,6 +130,11 @@ ollama pull granite4 && python -m app.redteam check
 python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam   # add --backend heuristic for no LLM
 ```
 
+Normally the attacker runs on **another laptop** and talks to this backend over the Wi-Fi:
+start the backend with `REDTEAM_API_KEY` set and `--host 0.0.0.0`, then on the attacker laptop
+run `python -m app.redteam remote --server http://<server-ip>:8000 --api-key <key>`. Results show
+up live on the dashboard's **Red team** page.
+
 The attacker/defender data contract (scenario and feedback JSON, plug-in interface for the
 defender side) is in [docs/redteam-contract.md](docs/redteam-contract.md), with JSON Schemas in
 `docs/redteam/`.

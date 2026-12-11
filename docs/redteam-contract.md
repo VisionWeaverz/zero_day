@@ -4,7 +4,9 @@ Owner: attacker side Vasudev, defender side Srushti. Code: `backend/app/redteam/
 
 ## What it is (and is not)
 
-- An **offline** red-team loop. The attacker never runs in live monitoring, so ZeroLeak's
+- An **offline** red-team loop. The attacker runs as a separate program, normally on another
+  laptop, and reaches the main project only through its red-team API (see below).
+- Offline means it never runs in live monitoring, so ZeroLeak's
   "AI on demand" design is unchanged: live detection is still cheap rules first, AI only on trigger.
 - The attacker is a local LLM served by **Ollama** (default model `granite4`, IBM Granite 4).
   It writes **attack plans**, a compiler turns each plan into **metadata-only events** in the
@@ -26,7 +28,73 @@ Owner: attacker side Vasudev, defender side Srushti. Code: `backend/app/redteam/
  history ◀── grade() fills records_before_detection ◀── round_NN/feedback.json
 ```
 
-## Running it
+## Two machines on the same Wi-Fi (the normal setup)
+
+The **defender stays in the main ZeroLeak project** (server laptop). The **attacker LLM runs on
+another device** (attacker laptop with Ollama) and talks to the server over the network. Only
+attack plans and verdicts cross the network; the bank's logs never leave the server.
+
+```
+ attacker laptop (Ollama)                         server laptop (ZeroLeak backend + dashboard)
+ python -m app.redteam remote ──── HTTP, X-API-Key ───▶ /redteam/*  → defender → feedback
+          ▲                                                   │
+          └──────────────── feedback per round ◀──────────────┘   dashboard: Red team page
+```
+
+**1. Server laptop** (runs ZeroLeak and the defender):
+
+```bash
+# a shared key, e.g. from: python -c "import secrets; print(secrets.token_urlsafe(24))"
+export REDTEAM_API_KEY=paste-the-key-here
+
+# without Docker: listen on the Wi-Fi, not just localhost
+cd backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
+# or with Docker: put REDTEAM_API_KEY=... in .env, then docker compose up --build
+
+hostname -I        # Linux: note the Wi-Fi IP, e.g. 192.168.1.20 (Windows: ipconfig, macOS: ipconfig getifaddr en0)
+sudo firewall-cmd --add-port=8000/tcp     # Fedora, until reboot. Ubuntu: sudo ufw allow 8000/tcp
+```
+
+**2. Attacker laptop** (clone the repo, `pip install -r backend/requirements.txt`, install Ollama):
+
+```bash
+ollama pull granite4
+cd backend
+python -m app.redteam check                         # times one plan locally
+export REDTEAM_API_KEY=paste-the-same-key
+python -m app.redteam remote --server http://192.168.1.20:8000 --rounds 5 --label "demo"
+```
+
+**3. Watch it** on the dashboard: `http://192.168.1.20:5173/redteam` (Docker) or the Vite dev
+server. The page shows records stolen per round, attacks caught, AI wake-ups and the attacks that
+got through, and refreshes every 5 seconds.
+
+Notes:
+
+- Without `REDTEAM_API_KEY` on the server the red-team write endpoints are off (HTTP 503).
+  A wrong key gets 401. Reading runs (the dashboard) needs no key, like the rest of the dashboard.
+- Campus or guest Wi-Fi often blocks laptop-to-laptop traffic ("client isolation"). If the
+  attacker can't connect, use a phone hotspot for both laptops.
+- Runs are kept in the server's memory; restarting the backend clears them. The attacker also
+  saves every round locally under `runs/remote/<run_id>/`.
+- `--backend heuristic` works remotely too (no Ollama on the attacker laptop).
+
+### Red-team HTTP API (on the server)
+
+| Method | Path | Key | What |
+|---|---|---|---|
+| GET | `/redteam/info` | yes | contract version, bank summary, defender name |
+| POST | `/redteam/runs` | yes | `{label, attacker}` → `{run_id}` |
+| POST | `/redteam/runs/{id}/rounds` | yes | `{round, plans: [{plan, source}]}` or `{round, scenarios: [...]}` → `{round, scenarios, feedback}` |
+| GET | `/redteam/runs`, `/redteam/runs/{id}` | no | metrics per round for the dashboard |
+
+The server compiles plans against its own bank, runs the defender, calls `defender.learn()`,
+grades the verdicts, and returns the feedback. To use Srushti's defender on the server, set
+`REDTEAM_DEFENDER=package.module:ClassName`. A `last_stats` dict on the defender
+(`ai_wakeups`, `account_days`, ...) feeds the AI wake-ups counter.
+
+## Running everything on one machine (tests, quick experiments)
+
 
 ```bash
 cd backend

@@ -221,3 +221,37 @@ export const STAGE_LABEL: Record<string, string> = {
 export const STAGES = Object.keys(STAGE_LABEL);
 
 export const roleLabel = (r: string) => r.replace(/_/g, " ");
+
+// ---- Red team (attacker LLM runs on another device and reports here) ----
+
+export type RedTeamRound = {
+  round: number;
+  scenarios: number;
+  detected: number;
+  detection_rate: number;
+  records_opened: number;
+  records_stolen_before_detection: number;
+  records_stolen_undetected: number;
+  max_records_before_detection: number;
+  best_plan: string;
+  mean_hours_to_detect: number | null;
+  llm_plans: number;
+  defender_events?: number;
+  defender_account_days?: number;
+  defender_ai_wakeups?: number;
+  defender_ai_wakeup_pct?: number;
+  seconds?: number;
+};
+
+export type RedTeamRun = {
+  run_id: string;
+  label: string;
+  attacker: Record<string, string>;
+  defender: string;
+  started: string;
+  rounds: RedTeamRound[];
+  escaped?: { round: number; scenario_id: string; plan: string; role: string; entry: string; records: number; rules_fired: string[] }[];
+};
+
+export const getRedTeamRuns = () => request<{ enabled: boolean; items: RedTeamRun[] }>("/redteam/runs");
+export const getRedTeamRun = (id: string) => request<RedTeamRun>(`/redteam/runs/${encodeURIComponent(id)}`);

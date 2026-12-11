@@ -3,6 +3,7 @@
   python -m app.redteam check                       is Ollama up, is the model pulled?
   python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam
   python -m app.redteam run --backend heuristic     no LLM needed
+  python -m app.redteam remote --server http://192.168.1.20:8000 --api-key KEY   attacker on this laptop
   python -m app.redteam attack --dir runs/x --round 2    write round_02/scenarios.json only
   python -m app.redteam grade  --dir runs/x --round 2    built-in defender -> round_02/feedback.json
   python -m app.redteam schema --out ../docs/redteam     dump the JSON Schemas of the contract
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -51,6 +53,15 @@ def main(argv: list[str] | None = None) -> int:
     common(p)
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--out", default="runs/redteam")
+
+    p = sub.add_parser("remote", help="attacker here, defender on the ZeroLeak server over the network")
+    common(p)
+    p.add_argument("--server", required=True, help="e.g. http://192.168.1.20:8000")
+    p.add_argument("--api-key", default=os.getenv("REDTEAM_API_KEY", ""),
+                   help="shared key (default $REDTEAM_API_KEY)")
+    p.add_argument("--rounds", type=int, default=5)
+    p.add_argument("--label", default="")
+    p.add_argument("--out", default="runs/remote", help="local copy of each round's results")
 
     p = sub.add_parser("attack", help="write one round of scenarios using earlier feedback in --dir")
     common(p)
@@ -114,6 +125,19 @@ def main(argv: list[str] | None = None) -> int:
                         "attack-plan": plan_schema()}.items():
             (out / f"{name}.schema.json").write_text(json.dumps(s, indent=2) + "\n")
         print(f"wrote schemas to {out}")
+        return 0
+
+    if a.cmd == "remote":
+        from app.redteam.remote import Server, run_remote
+        if not a.api_key:
+            print("Pass --api-key or set REDTEAM_API_KEY (the same key the server was started with).")
+            return 2
+        try:
+            run_remote(_attacker(atk, a), Server(a.server, a.api_key), rounds=a.rounds,
+                       per_round=a.per_round, label=a.label, out_dir=a.out)
+        except RuntimeError as exc:
+            print(exc)
+            return 1
         return 0
 
     if a.cmd == "run":
