@@ -6,7 +6,7 @@ const styles: Record<string, string> = {
   critical: "bg-[var(--critical-soft)] text-[var(--critical)] ring-1 ring-[var(--critical)]/50",
   high: "bg-[var(--high-soft)] text-[var(--high)] ring-1 ring-[var(--high)]/50",
   medium: "bg-[var(--medium-soft)] text-[var(--medium)] ring-1 ring-[var(--medium)]/50",
-  low: "bg-[var(--panel-2)] text-[var(--muted)] ring-1 ring-[var(--border-strong)]",
+  low: "bg-[var(--low-soft)] text-[var(--low)] ring-1 ring-[var(--low)]/40",
 };
 
 export function SeverityBadge({ severity }: { severity: string | null | undefined }) {

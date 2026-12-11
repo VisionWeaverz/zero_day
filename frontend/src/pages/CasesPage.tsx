@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { CaseCard } from "@/components/CaseCard";
 import { CaseQueue } from "@/components/CaseQueue";
 import { useViewMode } from "@/lib/viewMode";
+import { EmployeeReportsUnavailable } from "@/pages/OtherWorkspacePages";
 import { FilterChip } from "@/components/FilterChip";
 import { PageHeader } from "@/components/PageHeader";
 import { getAlerts, getOverview } from "@/lib/api";
@@ -26,7 +27,7 @@ export function CasesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cases"
+        title={mode === "analyst" ? "Incident queue" : "Cases"}
         what="A case is one person whose use of customer files looked like theft. Open one to see what happened and what to do."
         takeaway={
           all.data ? (
@@ -43,6 +44,11 @@ export function CasesPage() {
         }
         tone={open.length ? "bad" : "good"}
       />
+      {all.data && all.data.total > (all.data.items.length ?? 0) ? (
+        <p className="takeaway text-sm">
+          Showing the first {all.data.items.length.toLocaleString()} of {all.data.total.toLocaleString()} cases. Narrow the filters to see the rest.
+        </p>
+      ) : null}
       {mode === "analyst" ? <CaseQueue items={items} risk={risky} /> : null}
       <div className={mode === "analyst" ? "hidden" : "flex flex-wrap items-center gap-2"}>
         <FilterChip label="Needs action" count={open.length} active={show === "open"} onClick={() => setShow("open")} />
@@ -59,6 +65,7 @@ export function CasesPage() {
         })}
         {!rows.length ? <p className="muted panel p-5">{all.isLoading ? "Loading…" : "No cases here."}</p> : null}
       </div>
+      {mode === "analyst" ? <EmployeeReportsUnavailable /> : null}
     </div>
   );
 }

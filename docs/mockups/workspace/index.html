@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroLeak | Bank security workspace</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+const people = [
+  {id:'ZL-1042',name:'Priya Sen',team:'Retail operations',score:92,level:'High',issue:'Unusual customer file access',records:128,status:'Awaiting decision',time:'09:42'},
+  {id:'ZL-1040',name:'Nisha Rao',team:'Credit operations',score:68,level:'Medium',issue:'Access outside assigned portfolio',records:24,status:'Investigating',time:'09:18'},
+  {id:'ZL-1036',name:'Ishaan Patel',team:'Branch services',score:31,level:'Low',issue:'First-time device sign-in',records:0,status:'Monitoring',time:'08:54'}
+];
+const accounts = {
+  'manager@zeroleak.example':{role:'Manager',name:'Maya Shah'},
+  'analyst@zeroleak.example':{role:'Analyst',name:'Samir Das'},
+  'employee@zeroleak.example':{role:'Employee',name:'Priya Sen'}
+};
+const pages = {
+  Manager:[['Overview','▦'],['Escalations','◇'],['Reports','▤']],
+  Analyst:[['Incident queue','▤'],['Event search','⌕'],['Assets','▦']],
+  Employee:[['Report an incident','＋'],['My reports','▤'],['My access','◇']]
+};
+const app = document.querySelector('#app');
+const brand = '<span class="mark" aria-hidden="true">Z</span><span>ZeroLeak<small>Bank security workspace</small></span>';
+const badge = level => '<span class="badge '+level.toLowerCase()+'">'+level+'</span>';
+const escapeText = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let account, page, selected, evidence, reportId, panel, reports = [], feedback = '';
+const hold = {status:'Awaiting work reason',reason:''};
+const audit = [];
+
+function signIn() {
+  account = null;
+  app.innerHTML = `<div class="login"><section class="login-brand"><div class="brand">${brand}</div><div><span class="eyebrow">INSIDER RISK OPERATIONS</span><h1>Protect the records<br>your bank relies on.</h1><p>Monitor unusual access, investigate incidents, and respond through one shared workflow.</p></div><span class="login-foot">ZEROLEAK / BANK SECURITY</span></section><main class="login-main"><div class="login-form"><span class="eyebrow">WORKSPACE ACCESS</span><h2>Sign in</h2><p>Enter your bank work email to open your workspace.</p><form id="login"><label for="email">Work email</label><input id="email" type="email" autocomplete="username" placeholder="name@bank.example" required><button class="primary">Continue <span aria-hidden="true">→</span></button><p id="login-error" role="alert"></p></form><section class="demo"><strong>Demo accounts</strong><p>Choose an email to fill the field, then continue.</p>${Object.keys(accounts).map(email => `<button class="demo-email" data-email="${email}">${email}</button>`).join('')}</section><button class="text" data-chart>UI decision chart ↗</button></div></main></div>`;
+}
+function navigate(next) {
+  page = next; selected = null; panel = null; reportId = null; feedback = ''; evidence = 'Timeline';
+  render();
+  document.querySelector('h1')?.focus();
+}
+function title(heading, description, action = '') {
+  return `<header class="page-head"><div><span class="eyebrow">${account.role.toUpperCase()} WORKSPACE</span><h1 tabindex="-1">${heading}</h1><p>${description}</p></div>${action}</header>`;
+}
+function card(heading, content, sub = '') {
+  return `<section class="card"><div class="card-head"><h2>${heading}</h2>${sub}</div>${content}</section>`;
+}
+function personCell(p) {
+  return `<div class="person"><span class="initials">${p.name.split(' ').map(s=>s[0]).join('')}</span><span><strong>${p.name}</strong><small>${p.team}</small></span></div>`;
+}
+function table(headers, rows) {
+  return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headers.length}">No matching records.</td></tr>`}</tbody></table></div>`;
+}
+function peopleRows(items, manager) {
+  return items.map(p=>`<tr><td>${personCell(p)}</td><td>${badge(p.level)}</td><td>${manager ? `<div class="risk"><meter min="0" max="100" value="${p.score}" class="${p.level.toLowerCase()}" aria-label="Risk score for ${p.name}"></meter><strong>${p.score}</strong></div>` : p.issue}</td><td>${manager ? p.records : p.status}</td><td><button class="text" data-case="${p.id}" aria-label="Review ${p.id} for ${p.name}">Review →</button></td></tr>`);
+}
+function overview() {
+  const stats = [['Staff monitored','248','Across 6 business units','◎'],['Records at risk','152','Last 30 days','▤'],['Open alerts',people.filter(p=>p.status!=='Contained').length,'Across all severity levels','◇'],['Accounts contained',people.filter(p=>p.status==='Contained').length,'Confirmed in this demo','✓']];
+  return title('Security overview','Track customer records at risk and cases that need your attention.','<span class="date">Reporting window · Last 30 days</span>') +
+    `<div class="tiles">${stats.map(([label,value,detail,icon])=>`<section class="tile"><span class="tile-icon" aria-hidden="true">${icon}</span><span>${label}</span><strong>${value}</strong><small>${detail}</small></section>`).join('')}</div>` +
+    `<div class="dashboard-grid">${card('Employee risk priorities',table(['Employee','Severity','Risk score','Records','Case'],peopleRows(people,true)),'<span class="subtle">Highest score first</span>')}${card('Alerts by severity',distribution(),'<span class="subtle">Open alerts</span>')}</div>` +
+    card('Escalations', escalationList(), '<button class="text" data-page="Escalations">View all →</button>');
+}
+function distribution() {
+  const open = people.filter(p=>p.status!=='Contained');
+  return '<div class="distribution">'+['High','Medium','Low'].map(level=>{
+    const count = open.filter(p=>p.level===level).length;
+    return `<div><div class="bar-label">${badge(level)}<strong>${count}</strong></div><div class="track"><span class="${level.toLowerCase()}" style="width:${open.length ? 100*count/open.length : 0}%"></span></div></div>`;
+  }).join('')+'</div>';
+}
+function escalationList() {
+  const pending = people.filter(p=>p.status==='Awaiting decision');
+  return pending.length ? pending.map(p=>`<div class="escalation"><div>${badge(p.level)} <strong>${p.issue}</strong><p>${p.name} · ${p.records} records flagged · ${p.id}</p></div><button class="secondary" data-case="${p.id}">Review decision →</button></div>`).join('') : '<p class="pad">No decisions awaiting review.</p>';
+}
+function queue() {
+  return title('Incident queue','Triage insider-risk alerts and incoming employee reports.') +
+  card('Detection alerts', `<div class="filters" aria-label="Filter by severity">${['All','High','Medium','Low'].map(level=>`<button class="secondary filter" data-filter="${level}" aria-pressed="${level==='All'}">${level}</button>`).join('')}</div><div id="queue-table">${queueTable(people)}</div>`) +
+  card('Employee reports', reports.length ? table(['Reference','Category','Status',''],reports.map(r=>`<tr><td>${r.id}</td><td>${r.category}</td><td>${r.status}</td><td><button class="text" data-report="${r.id}">Open →</button></td></tr>`)) : '<p class="pad">No employee reports submitted in this demo.</p>');
+}
+function queueTable(items) {return table(['Employee','Severity','Detection','Status','Case'],peopleRows(items,false));}
+function detail() {
+  const p = selected, analyst = account.role==='Analyst';
+  const lead = `<button class="text back" data-page="${page}">← ${page}</button>` + title(p.issue,p.id+' · '+p.name+' · '+p.team,badge(p.level));
+  const summary = `<div class="facts"><div><small>Records flagged</small><strong>${p.records}</strong></div><div><small>Risk score</small><strong>${p.score}/100</strong></div><div><small>Case status</small><strong>${p.status}</strong></div></div>`;
+  if (!analyst) return lead + card('Incident summary',summary) + card('Manager decision', `<div class="pad"><p>${p.status==='Awaiting decision'?'Security has requested a decision on simulated account containment.':'Current status: '+p.status+'.'}</p>${p.status==='Awaiting decision'?'<div class="actions"><button class="primary" data-decision="Contained">Approve containment</button><button class="secondary" data-decision="Investigating">Return to analyst</button></div>':''}<p class="feedback" role="status">${feedback}</p></div>`);
+  const evidenceBody = {
+    Timeline: `<ol class="timeline"><li><strong>${p.time} · Alert generated</strong><p>${p.issue}</p></li><li><strong>Signal correlated with employee profile</strong><p>${p.team} · Risk score ${p.score}/100</p></li></ol>`,
+    Evidence: table(['Source','Signal','Details'],[`<tr><td>Access audit</td><td>${p.issue}</td><td><button class="text" data-panel="Evidence">Inspect event →</button></td></tr>`]),
+    WorkGate: `<div class="pad"><strong>${p.id==='ZL-1042'?hold.status:'No pending access check'}</strong>${p.id==='ZL-1042' && hold.reason?'<p>'+escapeText(hold.reason)+'</p>':''}</div>`
+  };
+  return lead + card('Incident summary',summary) + `<div class="investigate">${card('Investigation',`<div class="filters">${Object.keys(evidenceBody).map(tab=>`<button class="secondary filter" data-evidence="${tab}" aria-pressed="${tab===evidence}">${tab}</button>`).join('')}</div>${evidenceBody[evidence]}`)}${card(panel?'Evidence details':'Case actions',`<div class="pad">${panel?`<p>Source: access audit</p><p>Signal: ${p.issue}</p><p>Observed at ${p.time}</p><button class="secondary" data-close-panel>Close details</button>`:`<p>Owner: Security Operations</p>${['Awaiting decision','Contained'].includes(p.status)?'': '<button class="primary" data-decision="Awaiting decision">Escalate to manager</button>'}<p class="feedback" role="status">${feedback}</p>`}</div>`)}</div>`;
+}
+function reportView() {
+  const report = reports.find(r=>r.id===reportId);
+  return title('Report '+report.id,report.category+' · '+report.status) +
+  card('Report details',`<div class="pad"><p class="preserve">${escapeText(report.description)}</p>${account.role==='Analyst' && report.status==='Submitted'?'<button class="primary" data-ack>Acknowledge report</button>':''}<p class="feedback" role="status">${feedback}</p></div>`) +
+  card('Progress','<ol class="timeline"><li><strong>Submitted</strong></li>'+(report.status==='In review'?'<li><strong>In review by Security Operations</strong></li>':'')+'</ol>');
+}
+function content() {
+  if (reportId) return '<button class="text back" data-page="'+page+'">← '+page+'</button>'+reportView();
+  if (selected) return detail();
+  switch (page) {
+  case 'Overview': return overview();
+  case 'Escalations': return title('Escalations','Review decisions requested by Security Operations.')+card('Pending decisions',escalationList());
+  case 'Reports': return title('Reports','Review security outcomes and recorded decisions.')+card('Decision history',table(['Case','Decision','Recorded by'],audit.map(a=>`<tr><td>${a.id}</td><td>${a.status}</td><td>${a.name}</td></tr>`)))+card('Alert breakdown',distribution());
+  case 'Incident queue': return queue();
+  case 'Event search': return title('Event search','Search observed activity by employee, detection, or case reference.')+card('Access audit',`<div class="filters"><label for="event-query">Search events</label><input type="search" id="event-query" placeholder="Name, detection, or case ID"></div><div id="event-results">${eventTable(people)}</div>`);
+  case 'Assets': return title('Assets','Inspect monitored sources and linked detections.')+card('Monitored assets',table(['Asset','Type','Related case'],[['Customer records vault','Data store',people[0]],['Credit portfolio portal','Application',people[1]],['Branch identity provider','Identity',people[2]]].map(([name,type,p])=>`<tr><td>${name}</td><td>${type}</td><td><button class="text" data-case="${p.id}">${p.id} →</button></td></tr>`)));
+  case 'Report an incident': return title('Report an incident','Send a concern about unusual activity to Security Operations.')+ card('Incident details',`<form id="incident" class="pad form"><label for="category">Category</label><select id="category" required><option>Suspicious message</option><option>Unexpected file access</option><option>Unrecognized sign-in</option><option>Other security concern</option></select><label for="description">What happened?</label><textarea id="description" rows="5" required placeholder="Describe what you saw and when it happened."></textarea><button class="primary">Submit report →</button></form>`);
+  case 'My reports': return title('My reports','Follow reports submitted from your account.')+card('Your submissions',table(['Reference','Category','Status',''],reports.map(r=>`<tr><td>${r.id}</td><td>${r.category}</td><td>${r.status}</td><td><button class="text" data-report="${r.id}">View status →</button></td></tr>`)));
+  case 'My access': return title('My access','Respond to WorkGate checks for your own requests.')+card('Customer records portal',`<div class="pad"><p><strong>${hold.status}</strong></p>${hold.reason?'<p>'+escapeText(hold.reason)+'</p>':'<form class="form" id="workgate"><label for="reason">Business reason</label><textarea id="reason" rows="3" required placeholder="Add the work item or business reason."></textarea><button class="primary">Send for review</button></form>'}<p class="feedback" role="status">${feedback}</p></div>`);
+  }
+}
+function eventTable(items) {
+  return table(['Time','Detection','Employee','Case'],items.map(p=>`<tr><td>${p.time}</td><td>${p.issue}</td><td>${p.name}</td><td><button class="text" data-case="${p.id}">${p.id} →</button></td></tr>`));
+}
+function render() {
+  app.innerHTML = `<div class="shell"><aside class="rail"><div class="brand">${brand}</div><nav aria-label="Workspace"><small>WORKSPACE</small>${pages[account.role].map(([label,icon])=>`<button data-page="${label}" ${label===page?'aria-current="page"':''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</nav><button class="chart-link" data-chart>⊞ &nbsp; UI decision chart</button></aside><div class="workspace"><header class="top"><span>Bank security <span class="quiet">/</span> <strong>${account.role}</strong></span><div class="identity"><span class="initials">${account.name.split(' ').map(s=>s[0]).join('')}</span><strong>${account.name}</strong><button class="secondary" data-logout>Sign out</button></div></header><main class="main">${content()}</main><footer>ZeroLeak <span>Prototype · Sample data</span></footer></div></div>`;
+}
+function chart() {
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby','chart-title');
+  dialog.innerHTML=`<div class="card-head"><h2 id="chart-title">UI decision chart</h2><form method="dialog"><button class="secondary">Close</button></form></div><div class="pad"><div class="flow-root">Work email → Account lookup → Assigned workspace</div><div class="flow-grid"><div><strong>Manager</strong><p>Overview → Ranked employee risks → Escalation decision → Reports</p></div><div><strong>Analyst</strong><p>Incident queue → Timeline and evidence → Escalate when a decision is needed</p></div><div><strong>Employee</strong><p>Submit incident → Track status<br>WorkGate prompt → Provide work reason</p></div></div><h3>Alert severity</h3><p>${badge('High')} Urgent triage &nbsp; ${badge('Medium')} Analyst review &nbsp; ${badge('Low')} Monitor</p><p class="subtle">Case status records progress separately. The prototype maps demo emails to assigned roles. A bank deployment would use verified sign-in and server-side role and data permissions.</p></div>`;
+  dialog.addEventListener('close',()=>dialog.remove());
+  document.body.append(dialog); dialog.showModal();
+}
+
+app.addEventListener('submit', event=>{
+  event.preventDefault();
+  if(event.target.id==='login'){
+    const email = document.querySelector('#email').value.trim().toLowerCase();
+    if(!Object.hasOwn(accounts,email)){document.querySelector('#login-error').textContent='This email is outside the demo account list.';return;}
+    account = accounts[email]; navigate(pages[account.role][0][0]);
+  }
+  if(event.target.id==='incident'){
+    const description = document.querySelector('#description').value.trim();
+    if(!description){document.querySelector('#description').focus();return;}
+    const report={id:'ER-'+(101+reports.length),category:document.querySelector('#category').value,description,status:'Submitted'};
+    reports.push(report); page='My reports';reportId=report.id;render();document.querySelector('h1').focus();
+  }
+  if(event.target.id==='workgate'){
+    const reason = document.querySelector('#reason').value.trim();
+    if(!reason){document.querySelector('#reason').focus();return;}
+    hold.reason=reason;hold.status='Work reason submitted';feedback='Your reason was sent to Security Operations.';render();
+  }
+});
+app.addEventListener('input', event=>{
+  if(event.target.id==='event-query'){
+    const query = event.target.value.toLowerCase().trim();
+    document.querySelector('#event-results').innerHTML=eventTable(people.filter(p=>[p.name,p.issue,p.id].some(v=>v.toLowerCase().includes(query))));
+  }
+});
+app.addEventListener('click',event=>{
+  const button=event.target.closest('button'); if(!button)return;
+  const d=button.dataset;
+  if(d.email){const input=document.querySelector('#email');input.value=d.email;document.querySelector('#login-error').textContent='';input.focus();}
+  if('chart' in d)chart();
+  if('logout' in d)signIn();
+  if(d.page)navigate(d.page);
+  if(d.case){selected=people.find(p=>p.id===d.case); evidence='Timeline';panel=null;feedback='';render();document.querySelector('h1').focus();}
+  if(d.evidence){evidence=d.evidence;panel=null;render();document.querySelector('[data-evidence="'+evidence+'"]').focus();}
+  if(d.filter){
+    document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b===button));
+    document.querySelector('#queue-table').innerHTML=queueTable(d.filter==='All'?people:people.filter(p=>p.level===d.filter));
+  }
+  if(d.panel){panel=d.panel;render();document.querySelector('[data-close-panel]').focus();}
+  if('closePanel' in d){panel=null;render();document.querySelector('[data-panel]').focus();}
+  if(d.decision){selected.status=d.decision;audit.unshift({id:selected.id,status:d.decision,name:account.name});feedback='Decision recorded. Case status updated.';render();document.querySelector('h1').focus();}
+  if(d.report){reportId=d.report;feedback='';render();document.querySelector('h1').focus();}
+  if('ack' in d){reports.find(r=>r.id===reportId).status='In review';feedback='The employee can now see that this report is in review.';render();document.querySelector('h1').focus();}
+});
+signIn();
+</script>
+</body>
+</html>

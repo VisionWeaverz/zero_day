@@ -10,7 +10,7 @@ import { InfoTip } from "@/components/InfoTip";
 import { riskColor } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
-import { containEmployee, getAlert, getEmployee, STAGE_LABEL, STAGES } from "@/lib/api";
+import { containEmployee, getAlert, getEmployee, STAGE_LABEL, STAGES, releaseEmployee } from "@/lib/api";
 import { facts, niceDay, personName, personRole, steps, URGENCY, type Step as StoryStep } from "@/lib/story";
 import { useViewMode } from "@/lib/viewMode";
 import { Facts } from "@/components/CaseCard";
@@ -27,6 +27,10 @@ export function AlertDetailPage() {
   const q = useQuery({ queryKey: ["alert", alertId], queryFn: () => getAlert(alertId) });
   const userId = q.data?.alert.user_id;
   const person = useQuery({ queryKey: ["employee", userId], queryFn: () => getEmployee(userId!), enabled: !!userId && q.data?.alert.kind !== "workgate_hold", retry: false });
+  const release = useMutation({
+    mutationFn: () => releaseEmployee(q.data!.alert.user_id),
+    onSuccess: () => qc.invalidateQueries(),
+  });
   const contain = useMutation({
     mutationFn: () => containEmployee(q.data!.alert.user_id),
     onSuccess: () => qc.invalidateQueries(),
@@ -39,7 +43,7 @@ export function AlertDetailPage() {
   return (
     <div className="space-y-6">
       <HeroBand>
-      <Link to="/cases" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
+      <Link to="/cases" className="text-sm font-semibold text-[var(--muted)] hover:text-[var(--accent)]">
         ← All cases
       </Link>
 
@@ -54,10 +58,10 @@ export function AlertDetailPage() {
             {a.kind !== "workgate_hold" ? <span className="text-[1.15rem] font-normal text-[var(--muted)]"> ({personRole(employee)})</span> : null}
           </h1>
           <div className="mt-3">
-            <Facts items={facts(a, risk, person.data?.recent_events)} big onBlue />
+            <Facts items={facts(a, risk, person.data?.recent_events)} big />
           </div>
           {a.kind !== "workgate_hold" ? (
-            <Link to={`/staff/${a.user_id}`} className="mt-3 inline-block text-sm font-semibold text-[var(--muted)] hover:text-white">
+            <Link to={`/staff/${a.user_id}`} className="mt-3 inline-block text-sm font-semibold text-[var(--muted)] hover:text-[var(--accent)]">
               See this person's 30 days →
             </Link>
           ) : null}
@@ -73,20 +77,34 @@ export function AlertDetailPage() {
               <span className="muted text-xl font-medium">/100</span>
             </div>
           </div>
-          {containment ? (
-            <span className="btn border-[var(--ok)] text-[var(--ok)]">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Account locked
-            </span>
-          ) : (
-            <button className="btn btn-danger" onClick={() => contain.mutate()} disabled={contain.isPending}>
-              <ShieldOff className="h-4 w-4" aria-hidden="true" /> Lock this account
-            </button>
-          )}
+          <div className="grid gap-2">
+            {containment ? (
+              <>
+                <span className="btn border-[var(--ok)] text-[var(--ok)]">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Account locked
+                </span>
+                {mode === "analyst" ? (
+                  <button className="btn" onClick={() => release.mutate()} disabled={release.isPending}>
+                    {release.isPending ? "Unlocking…" : "Unlock account"}
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <button className="btn btn-danger" onClick={() => contain.mutate()} disabled={contain.isPending}>
+                <ShieldOff className="h-4 w-4" aria-hidden="true" /> {contain.isPending ? "Locking…" : "Lock this account"}
+              </button>
+            )}
+            {contain.error || release.error ? (
+              <p role="alert" className="max-w-56 text-sm text-[var(--critical)]">
+                That did not work, so nothing changed. {String(contain.error ?? release.error)}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
       </HeroBand>
 
-      <div role="note" className={`takeaway relative !-mt-12 ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
+      <div role="note" className={`takeaway relative ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
         {containment ? (
           <>
             <strong>Handled.</strong> The account is locked. Finish the steps below.

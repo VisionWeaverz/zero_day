@@ -20,9 +20,9 @@ ChartJS.defaults.font.size = 13;
 
 /** Chart colours, chosen for contrast on white and on a projector. */
 export const C = {
-  navy: "#0a66d1",
-  blue: "#0a66d1",
-  red: "#c62828",
+  navy: "#07594f",
+  blue: "#23617a",
+  red: "#ac302d",
   orange: "#c2410c",
   gold: "#8a5a00",
   green: "#137333",
@@ -30,7 +30,7 @@ export const C = {
 };
 
 const legend = { position: "bottom" as const, labels: { boxWidth: 12, boxHeight: 12, padding: 16, font: { size: 13 } } };
-const tooltip = { backgroundColor: "#101921", borderColor: "#101921", borderWidth: 1, titleFont: { size: 13 }, bodyFont: { size: 13 }, padding: 10 };
+const tooltip = { backgroundColor: "#102a26", borderColor: "#102a26", borderWidth: 1, titleFont: { size: 13 }, bodyFont: { size: 13 }, padding: 10 };
 
 const base: ChartOptions<"line"> = {
   responsive: true,

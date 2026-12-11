@@ -3,7 +3,7 @@ export function riskColor(v: number) {
   if (v >= 85) return "var(--critical)";
   if (v >= 65) return "var(--high)";
   if (v >= 50) return "var(--medium)";
-  return "var(--accent)";
+  return "var(--low)";
 }
 
 export function RiskMeter({ value, label, max = 100 }: { value: number; label?: string; max?: number }) {

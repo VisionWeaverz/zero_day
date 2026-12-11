@@ -34,7 +34,7 @@ export function EmployeeDetailPage() {
   return (
     <div className="space-y-6">
       <HeroBand>
-      <Link to="/staff" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
+      <Link to="/staff" className="text-sm font-semibold text-[var(--muted)] hover:text-[var(--accent)]">
         ← All staff
       </Link>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -44,19 +44,26 @@ export function EmployeeDetailPage() {
             Usually works from <span className="mono">{d.employee.usual_device}</span> in {d.employee.home_city}
           </div>
         </div>
-        {d.containment ? (
-          <button className="btn" onClick={() => release.mutate()}>
-            <ShieldCheck className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" /> Account locked · unlock
-          </button>
-        ) : (
-          <button className="btn btn-danger" onClick={() => contain.mutate()}>
-            <ShieldOff className="h-4 w-4" aria-hidden="true" /> Lock this account
-          </button>
-        )}
+        <div className="grid gap-2">
+          {d.containment ? (
+            <button className="btn" onClick={() => release.mutate()} disabled={release.isPending}>
+              <ShieldCheck className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" /> {release.isPending ? "Unlocking…" : "Account locked · unlock"}
+            </button>
+          ) : (
+            <button className="btn btn-danger" onClick={() => contain.mutate()} disabled={contain.isPending}>
+              <ShieldOff className="h-4 w-4" aria-hidden="true" /> {contain.isPending ? "Locking…" : "Lock this account"}
+            </button>
+          )}
+          {contain.error || release.error ? (
+            <p role="alert" className="max-w-56 text-sm text-[var(--critical)]">
+              That did not work, so nothing changed. {String(contain.error ?? release.error)}
+            </p>
+          ) : null}
+        </div>
       </div>
       </HeroBand>
 
-      <div role="note" className={`takeaway relative !-mt-12 ${d.max_severity === "critical" ? "takeaway-bad" : !d.max_severity ? "takeaway-good" : ""}`}>
+      <div role="note" className={`takeaway relative ${d.max_severity === "critical" ? "takeaway-bad" : !d.max_severity ? "takeaway-good" : ""}`}>
         {d.max_severity ? (
           <>
             <strong>{SEVERITY_HELP[d.max_severity]}</strong> {d.alerts.length} {d.alerts.length === 1 ? "alert" : "alerts"} in 30 days;{" "}

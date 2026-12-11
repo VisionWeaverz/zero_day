@@ -1,0 +1,70 @@
+/* Bank security workspace shell, from the approved mockup (docs/mockups/workspace). */
+@layer components {
+  .ws-login { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+  .ws-login-brand {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 55px;
+    padding: clamp(30px, 6vw, 90px); color: #f2faf6;
+    background: radial-gradient(ellipse at 85% 72%, #1c5546, transparent 62%),
+      repeating-linear-gradient(90deg, transparent 0 48px, #ffffff08 49px 50px), var(--rail);
+  }
+  .ws-login-brand h1 { font-size: clamp(38px, 5.2vw, 82px); color: #f2faf6; }
+  .ws-login-brand p { color: #bbd8cc; max-width: 36ch; margin-top: 24px; font-size: 17px; }
+  .ws-login-brand .eyebrow, .ws-login-foot { color: #bef1d4; }
+  .ws-login-foot { font-size: 11px; letter-spacing: 0.15em; }
+  .ws-login-main { display: grid; place-items: center; padding: 36px 24px; background: #f8faf9; }
+  .ws-login-form { width: min(100%, 400px); }
+  .ws-login-form h2 { font-size: 40px; letter-spacing: -0.06em; }
+  .ws-demo { margin: 24px 0 14px; padding: 16px; background: #edf4f1; border: 1px solid var(--border); border-radius: 12px; }
+  .ws-demo-email { display: block; text-align: left; padding: 5px 0; color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; cursor: pointer; }
+
+  .ws-brand { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 21px; font-weight: 750; letter-spacing: -0.04em; }
+  .ws-brand small { display: block; color: #b1c9c1; font-size: 11px; letter-spacing: 0.01em; font-weight: 500; margin-top: 2px; }
+  .ws-mark { display: grid; place-items: center; flex: 0 0 39px; height: 39px; border-radius: 11px; background: #bef1d4; color: var(--rail); font-size: 23px; font-weight: 900; }
+
+  .ws-shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
+  .ws-rail { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 26px 16px 20px; gap: 36px; background: var(--rail); }
+  .ws-rail .ws-brand { padding-left: 6px; }
+  .ws-rail nav { display: grid; gap: 6px; }
+  .ws-rail nav small { color: #a4c2b7; padding: 0 12px 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.15em; }
+  .ws-rail a, .ws-rail button { display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 8px; padding: 10px 12px; color: #dcece6; cursor: pointer; }
+  .ws-rail a:hover, .ws-rail button:hover, .ws-rail a[aria-current="page"] { background: #254d42; color: #fff; }
+  .ws-rail a[aria-current="page"] { box-shadow: inset 3px 0 #a6e7c5; font-weight: 750; }
+  .ws-rail .ws-rail-foot { margin-top: auto; display: grid; gap: 6px; }
+  .ws-rail :focus-visible { outline-color: #a6e7c5; }
+
+  .ws-workspace { display: flex; flex-direction: column; min-width: 0; }
+  .ws-top { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px clamp(16px, 3vw, 40px); }
+  .ws-identity { display: flex; gap: 10px; align-items: center; }
+  .ws-initials { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 10px; background: #e8f3ed; color: var(--accent); font-size: 11px; font-weight: 800; }
+  .ws-main { width: min(100%, 1400px); align-self: center; padding: clamp(18px, 3vw, 40px); }
+  .ws-demo-banner { background: #fff7e0; border-bottom: 1px solid #f0dca4; color: #5c4300; font-size: 13px; padding: 7px clamp(16px, 3vw, 40px); }
+  .ws-footer { margin-top: auto; padding: 15px clamp(18px, 3vw, 42px); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  .ws-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .ws-tile { display: grid; gap: 6px; padding: 17px; font-weight: 650; }
+  .ws-tile-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; background: #e9f5ee; color: var(--accent); }
+  .ws-tile strong { font-size: clamp(26px, 3vw, 38px); letter-spacing: -0.06em; line-height: 1.1; }
+  .ws-tile small { font-weight: 500; color: var(--muted); }
+  .ws-card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 15px 18px; border-bottom: 1px solid var(--border); }
+  .ws-grid { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(220px, 1fr); gap: 16px; }
+  .ws-bar { height: 7px; background: var(--track); border-radius: 8px; overflow: hidden; }
+  .ws-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--sev, var(--accent)); }
+
+  .ws-flow-root { padding: 13px; text-align: center; color: var(--accent); background: #e5f3eb; border-radius: 8px; font-weight: 750; }
+  .ws-flow-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 14px; }
+  .ws-flow-grid > div { border: 1px solid var(--border); border-top: 3px solid #72a994; border-radius: 8px; padding: 12px; }
+  dialog.ws-dialog { width: min(760px, calc(100% - 24px)); padding: 0; border: 1px solid var(--border); border-radius: 13px; color: inherit; background: #fff; margin: auto; }
+  dialog.ws-dialog::backdrop { background: #102a2688; }
+
+  @media (max-width: 1120px) {
+    .ws-grid { grid-template-columns: minmax(0, 1fr); }
+    .ws-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .ws-login, .ws-shell { grid-template-columns: minmax(0, 1fr); }
+    .ws-rail { position: static; height: auto; gap: 12px; padding: 14px; }
+    .ws-rail nav { display: flex; flex-wrap: wrap; }
+    .ws-rail nav small, .ws-login-foot { display: none; }
+    .ws-flow-grid { grid-template-columns: 1fr; }
+  }
+}

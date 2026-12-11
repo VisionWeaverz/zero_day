@@ -75,6 +75,11 @@ export function CaseCard({ a, risk, person, compact = false }: { a: Alert; risk?
             <ShieldOff className="h-4 w-4" aria-hidden="true" /> {lock.isPending ? "Locking…" : "Lock account"}
           </button>
         ) : null}
+        {lock.error ? (
+          <span role="alert" className="text-sm text-[var(--critical)]">
+            Lock failed, nothing changed.
+          </span>
+        ) : null}
         <Link to={href} className="btn">
           See what happened <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>

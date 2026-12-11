@@ -19,12 +19,12 @@ export function AlertBell() {
         type="button"
         aria-label={`${openItems.length} open cases, ${critical} critical`}
         aria-expanded={open}
-        className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+        className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--panel-2)] text-[var(--foreground)] hover:bg-[var(--accent-soft)]"
         onClick={() => setOpen((v) => !v)}
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {critical > 0 ? (
-          <span className="pulse absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--critical)] px-1 text-center text-[11px] font-bold leading-5 text-[var(--on-critical)] ring-2 ring-[#0b5cc0]">
+          <span className="pulse absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--critical)] px-1 text-center text-[11px] font-bold leading-5 text-[var(--on-critical)] ring-2 ring-white">
             {critical}
           </span>
         ) : null}

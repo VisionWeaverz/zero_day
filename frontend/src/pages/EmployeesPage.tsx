@@ -21,7 +21,7 @@ export function EmployeesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Every staff member" eyebrow={<Link to="/cases" className="hover:text-white">← Cases</Link>}
+        title="Every staff member" eyebrow={<Link to="/cases" className="hover:text-[var(--accent)]">← Cases</Link>}
         what="Everyone ZeroLeak watches, riskiest first. Names stay hidden behind a code name until a high-risk alert, to protect staff privacy."
         takeaway={
           emps.data && !q ? (

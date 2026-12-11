@@ -10,6 +10,7 @@ import { containEmployee, STAGE_LABEL, type Alert, type DataAtRisk } from "@/lib
 import { ALERT_KIND_LABEL, ruleLabel, SEVERITY_LABEL } from "@/lib/labels";
 import { facts, personName, personRole } from "@/lib/story";
 
+const STATUS_LABEL: Record<string, string> = { open: "Open", contained: "Locked", dismissed: "Dismissed" };
 const RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 /** Analyst work queue: every case in a sortable table, with a preview panel beside it. */
@@ -88,7 +89,7 @@ export function CaseQueue({ items, risk }: { items: Alert[]; risk: Map<string, D
                   </td>
                   <td className="tabular-nums">{a.stages.length}/5</td>
                   <td className="mono text-xs">{[...new Set(a.mitre.map((m) => m.split(" ")[0]))].join(" ")}</td>
-                  <td>{a.status === "open" ? "Open" : "Locked"}</td>
+                  <td>{STATUS_LABEL[a.status] ?? a.status}</td>
                 </tr>
               ))}
               {!rows.length ? (
@@ -144,6 +145,11 @@ function Preview({ a, risk }: { a: Alert; risk?: DataAtRisk & { name?: string | 
           <button className="btn btn-danger" onClick={() => lock.mutate()} disabled={lock.isPending}>
             <ShieldOff className="h-4 w-4" aria-hidden="true" /> Lock account
           </button>
+        ) : null}
+        {lock.error ? (
+          <span role="alert" className="text-sm text-[var(--critical)]">
+            Lock failed, nothing changed.
+          </span>
         ) : null}
         <Link to={`/cases/${encodeURIComponent(a.alert_id)}`} className="btn btn-primary">
           Open full case <ArrowRight className="h-4 w-4" aria-hidden="true" />

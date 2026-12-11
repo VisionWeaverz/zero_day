@@ -58,7 +58,7 @@ export function RedTeamPage() {
   if (!items.length) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} takeaway="Waiting for the test attacker to start. Results appear here round by round, every 5 seconds." />
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-[var(--accent)]">← Does it work?</Link>} what={WHAT} takeaway="Waiting for the test attacker to start. Results appear here round by round, every 5 seconds." />
         <WorkGatePanel />
         <AnalystDetails title="How to start the test">
           {runs.data.enabled ? (
@@ -99,7 +99,7 @@ export function RedTeamPage() {
   if (!r || !rounds.length) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway="The test has started. The first round's results appear here in a moment." />
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-[var(--accent)]">← Does it work?</Link>} what={WHAT} actions={picker} takeaway="The test has started. The first round's results appear here in a moment." />
         <WorkGatePanel />
       </div>
     );
@@ -150,7 +150,7 @@ export function RedTeamPage() {
   if (mode === "manager")
     return (
       <div className="space-y-7">
-        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-[var(--accent)]">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <StatTile big label="Attacks tried" value={n(tried)} hint={`${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}`} />
           <StatTile big label="Attacks stopped" value={n(stopped)} tone={stopped === tried ? "var(--ok)" : undefined} hint={stopped === tried ? "every one" : `${n(tried - stopped)} got through`} />
@@ -179,7 +179,7 @@ export function RedTeamPage() {
 
   return (
     <div className="space-y-7">
-      <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
+      <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-[var(--accent)]">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
       <WorkGatePanel />
 
       <section aria-label={`Latest round, round ${last.round}`}>
