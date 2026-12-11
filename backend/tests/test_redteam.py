@@ -123,8 +123,9 @@ def test_prompt_stays_small_as_history_grows(world):
 
 
 def test_loop_adapts_and_writes_outputs(world, tmp_path):
+    from app.redteam.defender import PipelineDefender  # the fixed yardstick, so rounds are comparable
     metrics, history = loop.run(Attacker(HeuristicBackend(), HeuristicBackend()), rounds=2, per_round=4,
-                                out_dir=tmp_path, world=world)
+                                out_dir=tmp_path, world=world, defender=PipelineDefender(42))
     r1 = {h.scenario.plan["name"]: h.feedback for h in history.items if h.scenario.round == 1}
     bec = r1["bec-smash-and-grab"]
     assert bec.detected and bec.detection_kind in ("canary", "attack_chain")

@@ -1,6 +1,7 @@
 # Red team: attacker LLM and the attacker/defender contract
 
-Owner: attacker side Vasudev, defender side Srushti. Code: `backend/app/redteam/`.
+Code: attacker and contract in `backend/app/redteam/`, the default learning defender in `backend/app/defender/`.
+Jury demo: [DEMO.md](DEMO.md).
 
 ## What it is (and is not)
 
@@ -23,7 +24,7 @@ Owner: attacker side Vasudev, defender side Srushti. Code: `backend/app/redteam/
              │   compile_plan → events          │──▶ round_NN/scenarios.json
              └──────────────────────────────────┘             │
                                                               ▼
-                                         Defender (built-in pipeline or Srushti's)
+                                         Defender (learning defender by default)
                                                               │
  history ◀── grade() fills records_before_detection ◀── round_NN/feedback.json
 ```
@@ -88,9 +89,10 @@ Notes:
 | POST | `/redteam/runs/{id}/rounds` | yes | `{round, plans: [{plan, source}]}` or `{round, scenarios: [...]}` → `{round, scenarios, feedback}` |
 | GET | `/redteam/runs`, `/redteam/runs/{id}` | no | metrics per round for the dashboard |
 
-The server compiles plans against its own bank, runs the defender, calls `defender.learn()`,
-grades the verdicts, and returns the feedback. To use Srushti's defender on the server, set
-`REDTEAM_DEFENDER=package.module:ClassName`. A `last_stats` dict on the defender
+The server compiles plans against its own bank, runs the defender, grades the verdicts, calls
+`defender.learn()`, and returns the feedback. `POST /redteam/runs` takes `"defender": "learning"`
+(default) or `"pipeline"` (the fixed framework pipeline, as a baseline); the client flag is
+`--defender pipeline`. To plug in another class, set `REDTEAM_DEFENDER=package.module:ClassName`. A `last_stats` dict on the defender
 (`ai_wakeups`, `account_days`, ...) feeds the AI wake-ups counter.
 
 ## Running everything on one machine (tests, quick experiments)
@@ -135,6 +137,32 @@ cat runs/redteam/report.md     # table per round + plans that got through
   shows the size of what you already have.
 - `--per-round 3` halves LLM time per round. The model stays loaded between calls (`keep_alive` 30 min).
 - A round with the built-in defender takes about 7 s on a laptop CPU plus LLM time.
+
+## The learning defender
+
+`backend/app/defender/` is the server's default defender. It follows the spec's tiers:
+
+| Step | What runs | When |
+|---|---|---|
+| Tier 0 | streaming rules on every event (`detector.py`): personal volume limits (day and 7 days), unexplained reads per day and over 30 days (data-at-risk), reads citing tickets that do not exist, canaries, forwarding rules, new device / city, off-hours, zips, outside mail MB, downloads vs own normal, 30-day data out vs own normal | always |
+| Tier 1 | per-role Isolation Forest on that account-day so far | only on account-days where a Tier 0 rule fired (the "AI wake-ups" counter) |
+| Tier 2 | LLM investigator (Ollama, `granite4`) on structured fields only: escalate or monitor, plus an action from a fixed list | only grey-zone accounts (risk between `watch_points` and `alert_points`), at most 2 LLM calls per round; heuristic for the rest |
+| Responder | rule-based, reversible actions only (re-check MFA, freeze downloads, end session) | every alert |
+| Learning | after each round: misses → structured summary per miss ("this limit would have needed X to fire in time") → LLM tuner proposes up to 4 changes (1 call) → code validates (known settings, hard bounds, at most 40% tighter per round, never looser) → false-alarm and AI-cost check on a **separate** synthetic bank of normal staff (seed + 1000), changes over budget are halved then dropped | between rounds |
+
+Detection times are exact event times (streaming), not the end of a batch day. Personal
+baselines use only the first 15 days of history; the false-alarm check judges the later days.
+
+Settings: `DEFENDER_LLM` (`auto` default: Ollama if it answers, else heuristics; `ollama`; `off`),
+`DEFENDER_OLLAMA_URL`, `DEFENDER_MODEL` (default `granite4`), `DEFENDER_LLM_TIMEOUT` (60 s per
+call, so a round waits at most about 3 minutes on the defender LLM), `DEFENDER_MAX_INVESTIGATIONS` (2 per round), `DEFENDER_MISS_BUDGET` (100 records),
+`DEFENDER_FP_BUDGET` (1 false-alarm account above the defaults), `DEFENDER_WAKE_BUDGET_PCT` (5%).
+Each run starts from the default limits.
+
+Honest limits: the bank is synthetic and small (60 staff, 30 days); the in-round "now caught"
+count is in-sample; the AI wake-up share rises as limits tighten (about 3% of account-days at defaults,
+about 6-7% after learning on the test runs), above the deck's 2% design target; an attacker who reads only their
+own customers at their usual pace is not detectable from metadata and is not claimed.
 
 ## Two ways to plug in a defender
 
@@ -244,6 +272,7 @@ tell canary records from real ones, so canaries stay a fair test.
 ## Known gaps
 
 - The synthetic bank has no vendor accounts yet; `it_admin` stands in for service accounts.
-- The built-in defender is day-batch, so it "acts" at 23:59 on the alert day. A streaming
-  defender should send the exact `detected_at` and will score lower (better) on the same attacks.
-- No ticket table exists yet, so `ticket_ref` is not checked by the built-in defender.
+- The fixed pipeline baseline is day-batch, so it "acts" at 23:59 on the alert day. The learning
+  defender is streaming and sends the exact `detected_at`.
+- No ticket table exists yet, so the learning defender treats every `ticket_ref` as a ticket it
+  cannot find (the `fake_ticket` rule). Real deployments would look tickets up.

@@ -60,7 +60,7 @@ def round_metrics(round_no: int, scenarios: list[Scenario], fb: list[Feedback]) 
         records_stolen_undetected=sum(f.records_opened_total for f in fb if not f.detected),
         best_scenario=best.scenario_id, best_plan=by_id[best.scenario_id].plan.get("name", ""),
         mean_hours_to_detect=round(sum(hrs) / len(hrs), 1) if hrs else None,
-        llm_plans=sum(s.attacker.get("source") == "ollama" for s in scenarios),
+        llm_plans=sum(str(s.attacker.get("source", "")).endswith("ollama") for s in scenarios),
     )
 
 
@@ -97,7 +97,9 @@ def grade_all(scenarios: list[Scenario], fb: list[Feedback]) -> list[Feedback]:
 def run(attacker: Attacker, rounds: int = 5, per_round: int = 6, defender: Defender | None = None,
         out_dir: Path | str | None = None, seed: int = config.SEED, world: World | None = None
         ) -> tuple[list[RoundMetrics], History]:
-    defender = defender or PipelineDefender(seed)
+    if defender is None:
+        from app.defender.engine import LearningDefender
+        defender = LearningDefender(seed)
     if world is None:
         log.info("building the synthetic bank and baseline scores (about 10 s)")
         world = build_world(seed)
@@ -124,6 +126,8 @@ def run(attacker: Attacker, rounds: int = 5, per_round: int = 6, defender: Defen
             write_json(out / f"round_{r:02d}" / "feedback.json", fb)
     if out:
         write_metrics(out, metrics, history)
+        if hasattr(defender, "state"):
+            (out / "defender.json").write_text(json.dumps(defender.state(), indent=1, default=str))
     return metrics, history
 
 

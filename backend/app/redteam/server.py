@@ -8,8 +8,11 @@ Write endpoints need the shared key in ``X-API-Key`` (or ``Authorization: Bearer
 ``REDTEAM_API_KEY`` unset they are switched off. Read endpoints feed the dashboard's Red team page
 and, like the rest of the dashboard API, need no key.
 
-Defender: the built-in pipeline by default. Set ``REDTEAM_DEFENDER=package.module:ClassName`` to
-use another one (it must implement app.redteam.defender.Defender).
+Defender: ZeroLeak's learning defender (app.defender) by default. A run may ask for
+``"defender": "pipeline"`` to play against the fixed framework pipeline instead (the baseline).
+Set ``REDTEAM_DEFENDER=package.module:ClassName`` to replace the default with another class
+(it must implement app.redteam.defender.Defender). A defender with ``start_run()`` is reset at the
+start of every run, so each run starts from the same default limits. Play one run at a time.
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ MAX_EVENTS_PER_ROUND = 200_000
 
 _lock = threading.Lock()
 _world = None
-_defender = None
+_defenders: dict[str, Any] = {}
 _runs: dict[str, dict[str, Any]] = {}
 
 
@@ -59,22 +62,30 @@ def require_key(x_api_key: str | None, authorization: str | None) -> None:
         raise HTTPException(401, "missing or wrong API key")
 
 
-def _load_defender():
+DEFENDER_KINDS = ("learning", "pipeline")
+
+
+def _load_defender(kind: str = "learning"):
+    if kind == "pipeline":
+        return PipelineDefender(config.SEED)
     spec = os.getenv("REDTEAM_DEFENDER", "")
     if not spec:
-        return PipelineDefender(config.SEED)
+        from app.defender.engine import LearningDefender
+        return LearningDefender(config.SEED)
     mod, _, cls = spec.partition(":")
     return getattr(importlib.import_module(mod), cls)()
 
 
-def world_and_defender():
-    global _world, _defender
+def world_and_defender(kind: str = "learning"):
+    global _world
+    kind = kind if kind in DEFENDER_KINDS else "learning"
     with _lock:
         if _world is None:
             log.info("building red-team world (seed %s)", config.SEED)
             _world = loop.build_world(config.SEED)
-            _defender = _load_defender()
-    return _world, _defender
+        if kind not in _defenders:
+            _defenders[kind] = _load_defender(kind)
+    return _world, _defenders[kind]
 
 
 # --------------------------------------------------------------------------- models
@@ -87,6 +98,7 @@ class PlanIn(BaseModel):
 class RunIn(BaseModel):
     label: str = Field("", max_length=80)
     attacker: dict[str, Any] = Field(default_factory=dict)  # backend, model, host
+    defender: str = Field("learning", max_length=20)  # learning (default) or pipeline (fixed baseline)
 
 
 class RoundIn(BaseModel):
@@ -94,6 +106,11 @@ class RoundIn(BaseModel):
     plans: list[PlanIn] = Field(default_factory=list, max_length=MAX_PLANS_PER_ROUND)
     scenarios: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_PLANS_PER_ROUND)
     include_events: bool = False
+
+
+def _state(defender) -> dict[str, Any] | None:
+    """Current limits and change log, for the dashboard. Only defenders that learn have one."""
+    return defender.state() if hasattr(defender, "state") else None
 
 
 def _clean_text(v: Any, n: int = 60) -> str:
@@ -114,13 +131,17 @@ def info(x_api_key: str | None = Header(None), authorization: str | None = Heade
 @router.post("/runs")
 def create_run(body: RunIn, x_api_key: str | None = Header(None), authorization: str | None = Header(None)):
     require_key(x_api_key, authorization)
-    _, defender = world_and_defender()
+    kind = body.defender if body.defender in DEFENDER_KINDS else "learning"
+    _, defender = world_and_defender(kind)
     run_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     with _lock:
+        if hasattr(defender, "start_run"):
+            defender.start_run()  # fresh default limits for every run
         _runs[run_id] = {"run_id": run_id, "label": _clean_text(body.label, 80),
                          "attacker": {k: _clean_text(v) for k, v in body.attacker.items()},
-                         "defender": getattr(defender, "name", "custom"),
-                         "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "rounds": [], "escaped": []}
+                         "defender": getattr(defender, "name", "custom"), "defender_kind": kind,
+                         "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "rounds": [], "escaped": [],
+                         "learning": [], "defender_state": _state(defender)}
     return {"run_id": run_id}
 
 
@@ -134,7 +155,7 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
         raise HTTPException(404, "unknown run")
     if not body.plans and not body.scenarios:
         raise HTTPException(422, "send plans or scenarios")
-    world, defender = world_and_defender()
+    world, defender = world_and_defender(run.get("defender_kind", "learning"))
 
     used: set[str] = set()
     scenarios: list[Scenario] = []
@@ -159,6 +180,10 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
         fb = loop.grade_all(scenarios, defender.evaluate(world, scenarios))
         defender.learn(scenarios, fb)
         stats = dict(getattr(defender, "last_stats", {}) or {})
+        report = getattr(defender, "last_report", None)
+        if report:
+            run["learning"] = [x for x in run["learning"] if x["learning"]["round"] != body.round] + [report]
+        run["defender_state"] = _state(defender)
         m = loop.round_metrics(body.round, scenarios, fb)
         row = {**asdict(m), **{f"defender_{k}": v for k, v in stats.items()},
                "seconds": round(time.monotonic() - t0, 1)}
@@ -188,7 +213,8 @@ def play_round(run_id: str, body: RoundIn, x_api_key: str | None = Header(None),
 @router.get("/runs")
 def list_runs():
     with _lock:
-        runs = [{k: v for k, v in r.items() if k != "escaped"} for r in _runs.values()]
+        runs = [{k: v for k, v in r.items() if k not in ("escaped", "learning", "defender_state")}
+                for r in _runs.values()]
     return {"enabled": bool(_api_key()), "items": sorted(runs, key=lambda r: r["started"], reverse=True)}
 
 

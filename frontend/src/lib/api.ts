@@ -240,7 +240,55 @@ export type RedTeamRound = {
   defender_account_days?: number;
   defender_ai_wakeups?: number;
   defender_ai_wakeup_pct?: number;
+  defender_investigations?: number;
+  defender_llm_investigations?: number;
+  defender_false_alarm_accounts?: number;
+  defender_policy_changes?: number;
+  defender_llm_calls_total?: number;
+  defender_llm?: string;
   seconds?: number;
+};
+
+export type PolicyChange = { param: string; old?: number; new?: number; asked?: number; note?: string | null; reason?: string; why?: string; status?: string; fp_after?: number };
+
+export type DefenderLearning = {
+  round: number;
+  misses: number;
+  source: string | null;
+  note?: string;
+  proposals: PolicyChange[];
+  accepted: PolicyChange[];
+  rejected: PolicyChange[];
+  fp_holdout?: number;
+  fp_budget?: number;
+  fp_live?: number;
+  wake_pct_holdout?: number;
+  misses_now_caught?: number;
+  policy: Record<string, number>;
+};
+
+export type DefenderCase = {
+  round: number;
+  scenario_id: string;
+  account: string;
+  role: string;
+  at: string;
+  risk: number;
+  verdict: "alert" | "escalate" | "monitor";
+  action: string;
+  by: string;
+  rules: string[];
+};
+
+export type DefenderState = {
+  name: string;
+  llm: string;
+  policy: Record<string, number>;
+  defaults: Record<string, number>;
+  bounds: Record<string, [number, number]>;
+  descriptions: Record<string, string>;
+  changelog: DefenderLearning[];
+  cases: DefenderCase[];
 };
 
 export type RedTeamRun = {
@@ -248,6 +296,8 @@ export type RedTeamRun = {
   label: string;
   attacker: Record<string, string>;
   defender: string;
+  defender_kind?: "learning" | "pipeline";
+  defender_state?: DefenderState | null;
   started: string;
   rounds: RedTeamRound[];
   escaped?: { round: number; scenario_id: string; plan: string; role: string; entry: string; records: number; rules_fired: string[] }[];

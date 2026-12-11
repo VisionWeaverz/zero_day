@@ -49,8 +49,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--strict", action="store_true",
                        help="stop if Ollama fails instead of filling in with heuristic plans")
 
-    p = sub.add_parser("run", help="full loop with the built-in defender")
+    p = sub.add_parser("run", help="full loop on this machine (defender: learning by default)")
     common(p)
+    p.add_argument("--defender", default="learning", choices=["learning", "pipeline"],
+                   help="learning = ZeroLeak's learning defender; pipeline = fixed framework baseline")
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--out", default="runs/redteam")
 
@@ -62,6 +64,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--label", default="")
     p.add_argument("--out", default="runs/remote", help="local copy of each round's results")
+    p.add_argument("--defender", default="learning", choices=["learning", "pipeline"],
+                   help="which defender the server should use for this run")
+    p.add_argument("--replay", default=None,
+                   help="re-send the plans of a recorded run (runs/remote/<run_id>), no LLM needed")
 
     p = sub.add_parser("attack", help="write one round of scenarios using earlier feedback in --dir")
     common(p)
@@ -133,15 +139,17 @@ def main(argv: list[str] | None = None) -> int:
             print("Pass --api-key or set REDTEAM_API_KEY (the same key the server was started with).")
             return 2
         try:
-            run_remote(_attacker(atk, a), Server(a.server, a.api_key), rounds=a.rounds,
-                       per_round=a.per_round, label=a.label, out_dir=a.out)
+            run_remote(_attacker(atk, a) if not a.replay else atk.make_attacker("heuristic"),
+                       Server(a.server, a.api_key), rounds=a.rounds, per_round=a.per_round, label=a.label,
+                       out_dir=a.out, defender=a.defender, replay=a.replay)
         except RuntimeError as exc:
             print(exc)
             return 1
         return 0
 
     if a.cmd == "run":
-        metrics, _ = loop.run(_attacker(atk, a), rounds=a.rounds,
+        dfn = PipelineDefender(a.seed) if a.defender == "pipeline" else None  # None = learning
+        metrics, _ = loop.run(_attacker(atk, a), rounds=a.rounds, defender=dfn,
                               per_round=a.per_round, out_dir=a.out, seed=a.seed)
         print((Path(a.out) / "report.md").read_text())
         return 0

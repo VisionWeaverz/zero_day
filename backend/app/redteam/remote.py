@@ -54,15 +54,38 @@ class Server:
                                f"--host 0.0.0.0? Firewall open on the port?") from exc
 
 
+def load_replay(folder: Path | str) -> dict[int, list[tuple[dict, str]]]:
+    """Plans from an earlier run's local copy (runs/remote/<run_id>/round_NN.json), by round.
+
+    Lets the demo re-send a recorded LLM run without Ollama: same plans, same bank, so the
+    attacks are identical; only the defender's answers are computed live.
+    """
+    out: dict[int, list[tuple[dict, str]]] = {}
+    for f in sorted(Path(folder).glob("round_*.json")):
+        res = json.loads(f.read_text())
+        r = int(res["round"]["round"])
+        out[r] = [(s["plan"], f"replay:{s.get('attacker', {}).get('source', 'unknown')}")
+                  for s in res["scenarios"]]
+    if not out:
+        raise RuntimeError(f"no round_NN.json files in {folder}")
+    return out
+
+
 def run_remote(attacker: Attacker, server: Server, rounds: int = 5, per_round: int = 6,
-               label: str = "", out_dir: Path | str | None = None) -> list[dict]:
+               label: str = "", out_dir: Path | str | None = None, defender: str = "learning",
+               replay: Path | str | None = None) -> list[dict]:
     info = server.call("GET", "/redteam/info")
     log.info("connected to %s (defender %s, contract %s)", server.url, info["defender"], info["contract_version"])
     world = RemoteWorld(info)
     per_round = min(per_round, int(info.get("max_plans_per_round", per_round)))
     attacker_info = {"backend": attacker.backend.name, "model": getattr(attacker.backend, "model", ""),
                      "host": socket.gethostname()}
-    run_id = server.call("POST", "/redteam/runs", {"label": label, "attacker": attacker_info})["run_id"]
+    recorded = load_replay(replay) if replay else None
+    if recorded:
+        rounds = min(rounds, max(recorded))
+        attacker_info["backend"] = f"replay of {Path(replay).name}"
+    run_id = server.call("POST", "/redteam/runs", {"label": label, "attacker": attacker_info,
+                                                   "defender": defender})["run_id"]
     log.info("run %s started; watch it on the dashboard's Red team page", run_id)
 
     history = History()
@@ -71,10 +94,12 @@ def run_remote(attacker: Attacker, server: Server, rounds: int = 5, per_round: i
     for r in range(1, rounds + 1):
         t0 = time.monotonic()
         log.info("round %d/%d: attacker (%s) planning %d scenarios", r, rounds, attacker_info["model"], per_round)
-        plans = attacker.propose(world, history, per_round, r)
+        if recorded:
+            body = [{"plan": p, "source": src} for p, src in recorded.get(r, [])]
+        else:
+            body = [{"plan": p.to_dict(), "source": src} for p, src in attacker.propose(world, history, per_round, r)]
         log.info("round %d/%d: sending to the defender at %s", r, rounds, server.url)
-        res = server.call("POST", f"/redteam/runs/{run_id}/rounds",
-                          {"round": r, "plans": [{"plan": p.to_dict(), "source": src} for p, src in plans]})
+        res = server.call("POST", f"/redteam/runs/{run_id}/rounds", {"round": r, "plans": body})
         scenarios = [Scenario.from_dict(d) for d in res["scenarios"]]
         fb = [Feedback.from_dict(d) for d in res["feedback"]]
         history.add(scenarios, fb)
@@ -84,6 +109,8 @@ def run_remote(attacker: Attacker, server: Server, rounds: int = 5, per_round: i
                  "%d/%d plans from the LLM, %.0fs", r, row["detected"], row["scenarios"],
                  row["records_stolen_before_detection"], row["records_stolen_undetected"],
                  row["llm_plans"], row["scenarios"], time.monotonic() - t0)
+        if row.get("defender_policy_changes") is not None:
+            log.info("round %d: defender tightened %d limit(s) for the next round", r, row["defender_policy_changes"])
         if out:
             out.mkdir(parents=True, exist_ok=True)
             (out / f"round_{r:02d}.json").write_text(json.dumps(res, indent=1))

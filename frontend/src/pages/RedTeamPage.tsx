@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { BarChart, LineChart } from "@/components/Charts";
 import { StatTile } from "@/components/StatTile";
-import { getRedTeamRun, getRedTeamRuns, roleLabel } from "@/lib/api";
+import { getRedTeamRun, getRedTeamRuns, roleLabel, type DefenderState } from "@/lib/api";
 
 export function RedTeamPage() {
   const runs = useQuery({ queryKey: ["redteam-runs"], queryFn: getRedTeamRuns, refetchInterval: 5_000 });
@@ -26,8 +26,9 @@ export function RedTeamPage() {
     <div>
       <h1>Red team</h1>
       <p className="muted text-sm">
-        An attacker LLM on another device plans synthetic attacks, this server's defender judges them, and the
-        attacker adapts. Offline exercise only: live monitoring never calls the attacker.
+        An attacker LLM on another device plans synthetic attacks, this server's defender judges them, then both
+        adapt: the attacker to the verdicts, the defender to the attacks it missed. Offline exercise only: live
+        monitoring never calls the attacker.
       </p>
     </div>
   );
@@ -61,6 +62,8 @@ export function RedTeamPage() {
   const totalPlans = rounds.reduce((a, x) => a + x.scenarios, 0);
   const peak = Math.max(100, ...rounds.map((x) => x.records_stolen_before_detection));
   const yMax = Math.ceil((peak * 1.1) / 500) * 500;
+  const ds = r?.defender_state ?? null;
+  const tightened = ds ? ds.changelog.reduce((a, e) => a + e.accepted.length, 0) : 0;
 
   return (
     <div className="space-y-6">
@@ -74,14 +77,19 @@ export function RedTeamPage() {
         >
           {items.map((x) => (
             <option key={x.run_id} value={x.run_id}>
-              {x.label || x.run_id} · {x.attacker.model || x.attacker.backend} · {x.rounds.length} rounds
+              {x.label || x.run_id} · {x.attacker.model || x.attacker.backend} · vs {x.defender_kind ?? "defender"} ·{" "}
+              {x.rounds.length} rounds
             </option>
           ))}
         </select>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="Rounds" value={rounds.length} hint={r ? `attacker on ${r.attacker.host ?? "?"}` : undefined} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile
+          label="Rounds"
+          value={rounds.length}
+          hint={r ? `attacker on ${r.attacker.host ?? "?"}, defender: ${r.defender_kind ?? r.defender}` : undefined}
+        />
         <StatTile
           label="Caught, last round"
           value={last ? `${last.detected}/${last.scenarios}` : "–"}
@@ -99,7 +107,7 @@ export function RedTeamPage() {
           hint="records, last round"
         />
         <StatTile
-          label="AI wake-ups"
+          label="AI wake-ups (Tier 1)"
           value={last?.defender_ai_wakeup_pct != null ? `${last.defender_ai_wakeup_pct}%` : "–"}
           hint={
             last?.defender_ai_wakeups != null
@@ -107,7 +115,21 @@ export function RedTeamPage() {
               : "account-days where Tier 0 woke the AI"
           }
         />
-        <StatTile label="Plans by the LLM" value={`${totalLlm}/${totalPlans}`} hint={r?.attacker.model} />
+        <StatTile
+          label="Defender LLM calls"
+          value={last?.defender_llm_calls_total ?? (ds ? 0 : "–")}
+          hint={ds ? `whole run · ${ds.llm}` : "this defender has no LLM"}
+        />
+        <StatTile
+          label="Limits tightened"
+          value={ds ? tightened : "–"}
+          hint={
+            last?.defender_false_alarm_accounts != null
+              ? `false alarms on normal staff now: ${last.defender_false_alarm_accounts}`
+              : "fixed defender: never learns"
+          }
+        />
+        <StatTile label="Plans by the attacker LLM" value={`${totalLlm}/${totalPlans}`} hint={r?.attacker.model} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -128,6 +150,8 @@ export function RedTeamPage() {
           <BarChart labels={labels} data={rounds.map((x) => x.detected)} colors="#38bdf8" />
         </section>
       </div>
+
+      {ds ? <DefenderLearningPanel ds={ds} /> : null}
 
       <section className="panel p-4">
         <h2 className="mb-3">Attacks that got through</h2>
@@ -161,6 +185,104 @@ export function RedTeamPage() {
           </table>
         ) : (
           <p className="muted text-sm">None so far. Every attack was caught.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const fmt = (v: number | undefined) => (v == null ? "–" : Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2));
+
+function DefenderLearningPanel({ ds }: { ds: DefenderState }) {
+  const changed = Object.keys(ds.policy).filter((k) => ds.policy[k] !== ds.defaults[k]);
+  const grey = ds.cases.filter((c) => c.verdict !== "alert").slice(-8).reverse();
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <section className="panel p-4 lg:col-span-2">
+        <h2 className="mb-1">What the defender learned</h2>
+        <p className="muted mb-3 text-xs">
+          After each round the tuner ({ds.llm}) proposes tighter limits from the attacks it missed. Code bounds every
+          change (at most 40% per round, hard floors, never looser) and drops any change that raises false alarms on a
+          separate bank of normal staff.
+        </p>
+        <table className="w-full text-sm">
+          <thead className="muted text-left text-xs uppercase">
+            <tr>
+              <th className="py-1 pr-3">Round</th>
+              <th className="pr-3">Missed</th>
+              <th>Changes kept</th>
+              <th>Dropped</th>
+              <th className="text-right">False alarms</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ds.changelog.map((e) => (
+              <tr key={e.round} className="border-t border-[var(--border)] align-top">
+                <td className="py-1.5 pr-3">{e.round}</td>
+                <td className="pr-3">
+                  {e.misses}
+                  {e.misses_now_caught != null ? <span className="muted text-xs"> ({e.misses_now_caught} now caught)</span> : null}
+                </td>
+                <td>
+                  {e.accepted.length ? (
+                    e.accepted.map((a) => (
+                      <div key={a.param} className="mono text-xs">
+                        {a.param} {fmt(a.old)} → {fmt(a.new)}
+                        {a.note ? <span className="muted"> ({a.note})</span> : null}
+                      </div>
+                    ))
+                  ) : (
+                    <span className="muted text-xs">{e.note ?? "none"}</span>
+                  )}
+                  {e.source ? <div className="muted text-xs">by {e.source}</div> : null}
+                </td>
+                <td>
+                  {e.rejected.map((a, i) => (
+                    <div key={`${a.param}-${i}`} className="muted text-xs" title={a.reason}>
+                      {a.param}: {a.reason}
+                    </div>
+                  ))}
+                </td>
+                <td className="text-right">
+                  {e.fp_holdout != null ? `${e.fp_holdout} / ${e.fp_budget}` : "–"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!ds.changelog.length ? <p className="muted text-sm">No rounds yet.</p> : null}
+      </section>
+      <section className="panel p-4">
+        <h2 className="mb-3">Limits now vs defaults</h2>
+        {changed.length ? (
+          <table className="w-full text-sm">
+            <tbody>
+              {changed.map((k) => (
+                <tr key={k} className="border-t border-[var(--border)]" title={ds.descriptions[k]}>
+                  <td className="mono py-1 text-xs">{k}</td>
+                  <td className="muted text-right">{fmt(ds.defaults[k])}</td>
+                  <td className="text-right">→ {fmt(ds.policy[k])}</td>
+                  <td className="muted pl-2 text-right text-xs">floor {fmt(ds.bounds[k]?.[0])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted text-sm">All limits at their defaults.</p>
+        )}
+        <h2 className="mb-2 mt-5">Grey-zone cases (Tier 2)</h2>
+        {grey.length ? (
+          <ul className="space-y-1.5 text-xs">
+            {grey.map((c) => (
+              <li key={`${c.round}-${c.scenario_id}`}>
+                <span className={c.verdict === "escalate" ? "text-rose-300" : "muted"}>{c.verdict}</span> ·{" "}
+                <span className="mono">{c.account}</span> ({roleLabel(c.role)}) risk {c.risk} → {c.action.replace(/_/g, " ")}
+                <span className="muted"> · by {c.by}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted text-xs">None yet. Clear alerts go straight to the rule-based responder, without the LLM.</p>
         )}
       </section>
     </div>

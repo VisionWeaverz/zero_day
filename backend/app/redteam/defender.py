@@ -114,6 +114,6 @@ class PipelineDefender:
         return out
 
     def learn(self, scenarios: list[Scenario], feedback: list[Feedback]) -> None:
-        # The built-in yardstick stays fixed so rounds are comparable. Srushti's defender
-        # overrides this to retrain on missed scenarios (see docs/redteam-contract.md).
+        # The built-in yardstick stays fixed so rounds are comparable. The learning defender
+        # (app/defender) tightens its limits from missed scenarios instead.
         return None

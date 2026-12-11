@@ -29,6 +29,12 @@ services:
       # Shared key for the remote attacker LLM (red team). Empty = red-team API off.
       REDTEAM_API_KEY: ${REDTEAM_API_KEY:-}
       REDTEAM_DEFENDER: ${REDTEAM_DEFENDER:-}
+      # Defender LLM (investigator + rule tuner): Ollama on the host. auto = use it if it answers.
+      DEFENDER_LLM: ${DEFENDER_LLM:-auto}
+      DEFENDER_OLLAMA_URL: ${DEFENDER_OLLAMA_URL:-http://host.docker.internal:11434}
+      DEFENDER_MODEL: ${DEFENDER_MODEL:-granite4}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./data/cert:/data/cert:ro
     depends_on:

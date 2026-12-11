@@ -117,7 +117,12 @@ All thresholds live in `backend/app/config.py` and `backend/app/risk.py`.
 | POST | `/pipeline/run?seed=` | regenerate data and re-score |
 | GET | `/meta/rules` | detection rules with MITRE mapping |
 
-## Red team: attacker LLM (offline)
+## Red team: attacker LLM vs learning defender (offline)
+
+The default defender is `app/defender/` (see [docs/redteam-contract.md](docs/redteam-contract.md#the-learning-defender)):
+it learns tighter limits from every attack it missed, within hard bounds and a false-alarm check.
+Jury demo script: [docs/DEMO.md](docs/DEMO.md).
+
 
 An attacker LLM served locally by **Ollama** (default `granite4`) plans synthetic attacks on the
 synthetic bank, the detection pipeline scores them, and the attacker adapts to what was caught.
@@ -156,6 +161,7 @@ backend/
     pipeline.py      orchestration + in-memory state
     store.py         optional Postgres persistence
     redteam/         offline attacker LLM (Ollama), attacker/defender contract, red-team loop
+    defender/        learning defender: streaming Tier 0 rules, Tier 1 on trigger, LLM investigator + tuner
   tests/
 frontend/
   src/
