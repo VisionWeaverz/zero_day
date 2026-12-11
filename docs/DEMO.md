@@ -43,7 +43,18 @@ On the page (left column, top to bottom):
 4. **Run**: rounds, attacks per round, defender (*ZeroLeak (learning)* or *Fixed rules
    (baseline)*), a run name, then **Launch attack**. **Stop** ends the run at the next step.
 
-The right side shows, live: the LLM writing each plan (its raw output scrolling in a dark box),
+The right side starts with **What is happening now**, a 7-step bar that lights up the current
+step: *Study results* (what got caught last round), *Thinking*, *Write plan*, *Check plan*,
+*Send plans*, *Judge* (on the bank: events checked, ML wake-ups, LLM reviews, filled in with the
+real numbers when the round lands) and *Learn* (limits the defender tightened). Each attack card
+shows **Thinking…** with a timer and what the attacker is doing: reading the bank summary,
+looking at earlier attempts, waiting for the model to start, writing, checking the plan. Each
+round opens with **What the attacker learned so far** (what was caught and which rules gave it
+away). On a laptop CPU the wait for the model is the long part, so this is what the jury sees.
+
+![Attacker thinking](img/attacker-console-thinking.png)
+
+Then, live: the LLM writing each plan (its raw output scrolling in a dark box),
 the plan as plain chips (account, way in, days, hours, records a day, how data leaves), then the
 bank's verdict per attack: **Caught by ZeroLeak** or **Got through**, the day and time it was
 caught, records taken before that out of records opened, the rules that gave it away, and a

@@ -73,6 +73,23 @@ def load_replay(folder: Path | str) -> dict[int, list[tuple[dict, str]]]:
     return out
 
 
+def _lessons(history: History, round_no: int) -> dict | None:
+    """What the attacker takes from the previous round, for the console's "thinking" view."""
+    prev = [h for h in history.items if h.scenario.round == round_no - 1]
+    if not prev:
+        return None
+    rules: dict[str, int] = {}
+    for h in prev:
+        for rule in h.feedback.rules_fired:
+            rules[rule] = rules.get(rule, 0) + 1
+    best = history.best(1)[0]
+    return {"round": round_no - 1, "attacks": len(prev), "caught": sum(h.feedback.detected for h in prev),
+            "stolen": sum(h.feedback.records_before_detection for h in prev),
+            "rules": sorted(rules.items(), key=lambda kv: -kv[1])[:5],
+            "best": {"name": best.scenario.plan.get("name"), "caught": best.feedback.detected,
+                     "stolen": best.feedback.records_before_detection}}
+
+
 class Cancelled(Exception):
     """Raised inside a run when the attacker console's Stop button is pressed."""
 
@@ -130,7 +147,7 @@ def run_remote(attacker: Attacker, server: Server, rounds: int = 5, per_round: i
                 body = [{"plan": validate_plan(p).to_dict(), "source": "playbook"} for p in opening[:int(info.get("max_plans_per_round", 20))]]
             else:
                 body = None
-            emit("round_started", round=r, rounds=rounds,
+            emit("round_started", round=r, rounds=rounds, lessons=_lessons(history, r),
                  plans=len(body) if body is not None else per_round,
                  mode="replay" if recorded else "playbook" if body is not None else attacker_info["backend"])
             if body is None:
