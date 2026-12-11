@@ -46,6 +46,8 @@ RULES: dict[str, Rule] = {r.rule_id: r for r in [
     Rule("forward_rule", "Mailbox rule forwards mail outside the bank", "persistence", 40),
     Rule("suspicious_login", "Login from a device this account never used", "initial_access", 25),
     Rule("new_location", "Login from a city this account never used", "initial_access", 15),
+    # Both on the same day is the classic stolen-session pattern (BEC), not just a trip or a new laptop.
+    Rule("takeover_login", "New device and new city on the same day (likely stolen login)", "initial_access", 30),
     Rule("offhours_login", "Login outside 07:00-21:00 (unusual for this account)", "initial_access", 10),
     Rule("need_to_know", "Records opened today with no work link", "collection", 25),
     Rule("data_at_risk_30d", "30-day unexplained records over the limit", "collection", 35),
@@ -234,6 +236,7 @@ class Detector:
             "forward_rule": c["day_fwd"] >= 1,
             "suspicious_login": c["day_newdev"] >= 1,
             "new_location": c["day_newcity"] >= 1,
+            "takeover_login": (c["day_newdev"] >= 1) & (c["day_newcity"] >= 1),
             "offhours_login": (c["day_offh"] >= 1) & (not b.offhours_normal),
             "need_to_know": c["day_unl"] >= p.unlinked_day,
             "data_at_risk_30d": c["r30_unl"] >= p.unlinked_30d,

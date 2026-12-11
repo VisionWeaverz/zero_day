@@ -96,6 +96,7 @@ SEED_PLANS = [
 EVASIONS = {
     "suspicious_login": lambda p, r: _set(p, entry="insider" if r.random() < 0.5 else "stolen_session_local",
                                           start_hour=10 + r.random(), end_hour=16 + r.random()),
+    "takeover_login": lambda p, r: _set(p, entry="stolen_session_local" if r.random() < 0.5 else "insider"),
     "forward_rule": lambda p, r: _set(p, forward_rule=False),
     "need_to_know": lambda p, r: _set(p, own_portfolio_fraction=min(1.0, p.own_portfolio_fraction + 0.3),
                                       records_per_day=max(5, int(p.records_per_day * 0.5)),

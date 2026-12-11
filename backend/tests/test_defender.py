@@ -172,3 +172,19 @@ def test_investigator_sees_structured_fields_only_and_falls_back(world, stub):
     llm_case = next(c for c in d.cases if c["by"] == "ollama:granite4")
     assert "made_up" not in llm_case["rules"]
     assert d.last_stats["llm_investigations"] == 1
+
+
+def test_quiet_stolen_login_is_caught(world):
+    """A stolen session from an unknown device in another city that reads only a few of the
+    victim's own customers used to stay under the alert line. New device + new city on the same
+    day is now its own rule."""
+    d = LearningDefender(llm=DefenderLLM(mode="off"))
+    used: set[str] = set()
+    plans = [AttackPlan(name=f"quiet-takeover-{role}", target_role=role, entry="stolen_session", duration_days=1,
+                        start_hour=10, end_hour=11, records_per_day=10, own_portfolio_fraction=1.0,
+                        forward_rule=False, archive=False, exfil_channel="none")
+             for role in ("loan_officer", "teller")]
+    scenarios = [compile_plan(world, p, f"r01-s{i:02d}", 1, used, {}) for i, p in enumerate(plans)]
+    fb = d.evaluate(world, scenarios)
+    assert all(f.detected for f in fb), [(f.scenario_id, f.rules_fired) for f in fb]
+    assert all("takeover_login" in f.rules_fired for f in fb)

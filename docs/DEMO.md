@@ -56,7 +56,8 @@ away). On a laptop CPU the wait for the model is the long part, so this is what 
 
 Then, live: the LLM writing each plan (its raw output scrolling in a dark box),
 the plan as plain chips (account, way in, days, hours, records a day, how data leaves), then the
-bank's verdict per attack: **Caught by ZeroLeak** or **Got through**, the day and time it was
+bank's verdict per attack: **Caught by ZeroLeak**, **Caught too late** (flagged only after every
+record was taken, typical of the fixed-rules baseline, which acts at the end of the day) or **Got through**, the day and time it was
 caught, records taken before that out of records opened, the rules that gave it away, and a
 step-by-step timeline with a green line "ZeroLeak stopped the attack here" (later steps struck
 out). Tiles and a per-round chart add it all up. Reloading the page keeps the run.
