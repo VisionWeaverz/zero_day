@@ -16,15 +16,15 @@ export function AppShell() {
   const { pathname } = useLocation();
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 bg-[var(--brand)] text-white shadow-sm">
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--brand)] text-[var(--foreground)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <NavLink to="/" className="flex items-center gap-2.5" aria-label="ZeroLeak home">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--gold)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--gold)] text-[var(--brand)]">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="leading-tight">
               <span className="block text-lg font-bold tracking-tight">ZeroLeak</span>
-              <span className="hidden text-xs text-slate-300 md:block">Customer data protection</span>
+              <span className="hidden text-xs text-[var(--muted)] md:block">Customer data protection</span>
             </span>
           </NavLink>
           <nav aria-label="Primary" className="flex items-center gap-1 overflow-x-auto">
@@ -37,7 +37,7 @@ export function AppShell() {
                 className={({ isActive }) =>
                   clsx(
                     "flex h-10 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[0.95rem] font-medium transition-colors",
-                    isActive ? "bg-white text-[var(--brand)]" : "text-slate-200 hover:bg-white/10 hover:text-white",
+                    isActive ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--muted)] hover:bg-[var(--panel-2)] hover:text-[var(--foreground)]",
                   )
                 }
               >

@@ -152,6 +152,6 @@ function Flag({ children, tone }: { children: string; tone?: "red" | "orange" })
       ? "bg-[var(--critical-soft)] text-[var(--critical)]"
       : tone === "orange"
         ? "bg-[var(--high-soft)] text-[var(--high)]"
-        : "bg-slate-100 text-slate-700";
+        : "bg-[var(--panel-2)] text-[var(--muted)]";
   return <span className={`whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${cls}`}>{children}</span>;
 }

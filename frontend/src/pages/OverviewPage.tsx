@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowRight, RefreshCw } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { AnalystDetails } from "@/components/AnalystDetails";
 import { BarChart, C, LineChart } from "@/components/Charts";
@@ -10,61 +10,69 @@ import { PageHeader } from "@/components/PageHeader";
 import { PersonCell } from "@/components/PersonCell";
 import { RiskMeter } from "@/components/RiskMeter";
 import { StatTile } from "@/components/StatTile";
-import { getOverview, rerunPipeline, STAGE_LABEL, type Overview } from "@/lib/api";
+import { getAlerts, getOverview, rerunPipeline, STAGE_LABEL, type Overview } from "@/lib/api";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 export function OverviewPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["overview"], queryFn: getOverview, refetchInterval: 15_000 });
+  const alerts = useQuery({ queryKey: ["alerts", {}], queryFn: () => getAlerts(), refetchInterval: 15_000 });
   const rerun = useMutation({ mutationFn: () => rerunPipeline(), onSuccess: () => qc.invalidateQueries() });
 
   if (q.isLoading) return <p className="muted">Loading…</p>;
   if (q.error || !q.data) return <p className="text-[var(--critical)]">Cannot reach the ZeroLeak server: {String(q.error)}</p>;
   const d = q.data;
   const k = d.kpis;
+  // Critical alerts nobody has acted on yet (the server's count also includes locked accounts).
+  const urgent = alerts.data ? alerts.data.items.filter((a) => a.severity === "critical" && a.status === "open").length : k.critical;
 
   const takeaway =
-    k.critical > 0 ? (
+    urgent > 0 ? (
       <>
-        <strong>{plural(k.critical, "critical alert")} need action now.</strong> In the last 30 days staff opened{" "}
-        <strong>{k.records_at_risk.toLocaleString()} customer records with no work reason</strong> and emailed{" "}
-        <strong>{k.mb_sent_out} MB</strong> outside the bank.
+        <strong>
+          {urgent === 1 ? "1 alert needs" : `${urgent} alerts need`} your attention today.
+        </strong>{" "}
+        The activity looks like customer data being taken out of the bank. Open the alerts to see what happened and what to do.
+      </>
+    ) : k.critical > 0 ? (
+      <>
+        <strong>Nothing urgent left today.</strong> {k.critical === 1 ? "The critical alert has" : `All ${k.critical} critical alerts have`} been handled and{" "}
+        {k.contained === 1 ? "1 account is" : `${k.contained} accounts are`} locked.
       </>
     ) : (
       <>
-        <strong>No critical alerts.</strong> {plural(k.alerts, "alert")} open; {k.records_at_risk.toLocaleString()} customer records
-        were opened without a work reason in the last 30 days.
+        <strong>All clear: nothing urgent today.</strong> ZeroLeak is still watching every action in the background.
       </>
     );
 
   return (
     <div className="space-y-7">
       <PageHeader
-        title="Summary"
-        what={`Who in the bank may be leaking customer data, from ${d.period.start} to ${d.period.end} (${k.employees} staff, ${k.events.toLocaleString()} recorded actions).`}
+        title="Today at a glance"
+        what={`ZeroLeak watches how ${k.employees} staff use customer data and tells you when something looks wrong. Covering ${d.period.start} to ${d.period.end}.`}
         takeaway={takeaway}
-        tone={k.critical > 0 ? "bad" : "good"}
+        tone={urgent > 0 ? "bad" : "good"}
+        actions={
+          urgent > 0 ? (
+            <Link to="/alerts" className="btn btn-danger">
+              Review {urgent === 1 ? "the alert" : `the ${urgent} alerts`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          ) : null
+        }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="Critical alerts" value={k.critical} tone={k.critical ? "var(--critical)" : undefined} help="Likely data theft in progress. Someone should act today." />
-        <StatTile label="All open alerts" value={k.alerts} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile big label="Need attention today" value={urgent} tone={urgent ? "var(--critical)" : "var(--ok)"} hint={`critical alerts still open (${k.critical} in total)`} help="Likely data theft in progress. Someone should act today." />
         <StatTile
-          label="Records opened without a work reason"
+          big
+          label="Customer records opened without a reason"
           value={k.records_at_risk.toLocaleString()}
           hint="last 30 days"
           help="Customer records opened with no linked loan, ticket or branch visit. This is the data most at risk."
         />
-        <StatTile label="Emailed outside the bank" value={`${k.mb_sent_out} MB`} hint="attachments, last 30 days" />
-        <StatTile
-          label="Trap records opened"
-          value={k.canary_hits}
-          tone={k.canary_hits ? "var(--critical)" : undefined}
-          help="Fake customer records that nobody should ever open. Opening one is a strong sign of snooping."
-        />
-        <StatTile label="Accounts locked" value={k.contained} tone="var(--ok)" help="Accounts ZeroLeak has locked (simulated in this demo)." />
+        <StatTile big label="Sent outside the bank by email" value={`${k.mb_sent_out} MB`} hint="last 30 days" />
+        <StatTile big label="Accounts locked" value={k.contained} tone="var(--ok)" hint="to stop a leak (simulated)" />
       </div>
 
       <section>
@@ -124,7 +132,8 @@ export function OverviewPage() {
       <AnalystDetails>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="muted">
-            Data source <span className="mono">{d.source}</span> · explanations by <span className="mono">{d.explainer}</span> · last
+            {k.alerts} open alerts · {k.canary_hits} trap (decoy) records opened · {k.events.toLocaleString()} recorded actions · data source{" "}
+            <span className="mono">{d.source}</span> · explanations by <span className="mono">{d.explainer}</span> · last
             analysis took {d.took_s}s · alerts by level:{" "}
             {Object.entries(d.by_severity)
               .map(([s, n]) => `${s} ${n}`)

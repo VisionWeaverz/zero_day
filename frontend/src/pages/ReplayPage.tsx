@@ -78,7 +78,7 @@ export function ReplayPage() {
 
       <div className="flex flex-wrap gap-2">
         {PHASES.map((p) => (
-          <span key={p.id} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${phase === p.id ? "bg-[var(--accent)] text-white" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
+          <span key={p.id} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${phase === p.id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
             {p.label}
           </span>
         ))}
@@ -98,7 +98,7 @@ export function ReplayPage() {
           ) : null}
           <div className="mt-3 flex flex-wrap justify-center gap-1">
             {STAGES.map((s) => (
-              <span key={s} className={`rounded px-2 py-0.5 text-xs font-medium ${last?.stages.includes(s) ? "bg-[var(--critical)] text-white" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
+              <span key={s} className={`rounded px-2 py-0.5 text-xs font-medium ${last?.stages.includes(s) ? "bg-[var(--critical)] text-[var(--on-critical)]" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
                 {STAGE_LABEL[s]}
               </span>
             ))}

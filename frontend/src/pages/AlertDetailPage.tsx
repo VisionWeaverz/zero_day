@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, ShieldOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { AnalystDetails } from "@/components/AnalystDetails";
@@ -69,9 +70,47 @@ export function AlertDetailPage() {
         </div>
       </div>
 
-      <div role="note" className={`takeaway ${a.severity === "critical" ? "takeaway-bad" : ""}`}>
-        <strong>{SEVERITY_HELP[a.severity]}</strong> {report.summary.split("\n")[0]}
+      <div role="note" className={`takeaway ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
+        {containment ? (
+          <>
+            <strong>Handled: the account is locked.</strong> Finish the steps below, then review what we saw.
+          </>
+        ) : (
+          <>
+            <strong>{SEVERITY_HELP[a.severity]}</strong> Below: what to do now, then what we saw and why it looks wrong.
+          </>
+        )}
       </div>
+
+      <section className="panel border-[var(--gold)]/60 p-5">
+        <h2 className="mb-3">What you should do</h2>
+        <ol className="space-y-3">
+          <Step n={1} done={!!containment}>
+            {containment ? (
+              <>The account is locked, so no more data can leave through it.</>
+            ) : (
+              <>
+                <strong>Lock the account</strong> with the red button above. This stops more data leaving while you check. You can unlock it later.
+              </>
+            )}
+          </Step>
+          <Step n={2}>
+            <strong>Tell your information security or compliance team</strong> and share this page. Don't confront the employee yourself; let that team lead.
+          </Step>
+          {report.deadlines.length ? (
+            <Step n={3}>
+              <strong>Report it in time:</strong>{" "}
+              {report.deadlines.map((d, i) => (
+                <span key={d.body}>
+                  {i ? "; " : ""}
+                  {d.body} by {when(d.due)}
+                </span>
+              ))}
+              .
+            </Step>
+          ) : null}
+        </ol>
+      </section>
 
       <section className="panel p-5">
         <h2 className="mb-1">Which steps of a data theft we saw</h2>
@@ -82,7 +121,7 @@ export function AlertDetailPage() {
             return (
               <li
                 key={s}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${hit ? "bg-[var(--critical)] text-white" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${hit ? "bg-[var(--critical)] text-[var(--on-critical)]" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}
               >
                 {i + 1}. {STAGE_LABEL[s]}
                 <span className="sr-only">{hit ? " (seen)" : " (not seen)"}</span>
@@ -155,7 +194,7 @@ export function AlertDetailPage() {
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--gold)]" aria-hidden="true" />
               <div>
                 <div className="font-semibold">{d.body}</div>
-                <div className="text-sm">Due {new Date(d.due).toLocaleString()}</div>
+                <div className="text-sm">Due {when(d.due)}</div>
                 <div className="muted text-sm">{d.note}</div>
               </div>
             </div>
@@ -202,3 +241,19 @@ export function AlertDetailPage() {
     </div>
   );
 }
+
+function Step({ n, done, children }: { n: number; done?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-[var(--ok)] text-[var(--brand)]" : "bg-[var(--gold)] text-[var(--brand)]"}`}
+        aria-hidden="true"
+      >
+        {done ? "✓" : n}
+      </span>
+      <span className="pt-0.5">{children}</span>
+    </li>
+  );
+}
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

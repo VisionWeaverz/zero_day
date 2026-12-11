@@ -6,11 +6,11 @@ import type { GraphEdge, GraphNode } from "@/lib/api";
 
 /** Adapted from netraom's GraphCanvas: left-to-right layout, cause on the left. */
 function kindStyle(n: GraphNode) {
-  if (n.kind === "identity") return { border: "2px solid #1e3a8a", background: "#e0e7ff", color: "#0f172a" };
-  if (n.kind === "canary") return { border: "2px solid #b91c1c", background: "#fee2e2", color: "#450a0a" };
-  if (n.kind === "external") return { border: "2px dashed #b91c1c", background: "#fef2f2", color: "#450a0a" };
-  if (n.risky) return { border: "2px solid #c2410c", background: "#ffedd5", color: "#431407" };
-  return { border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a" };
+  if (n.kind === "identity") return { border: "2px solid #8db4f7", background: "#23324d", color: "#e6ebf2" };
+  if (n.kind === "canary") return { border: "2px solid #f28b82", background: "#3d2a33", color: "#fde2df" };
+  if (n.kind === "external") return { border: "2px dashed #f28b82", background: "#33283a", color: "#fde2df" };
+  if (n.risky) return { border: "2px solid #f4a668", background: "#3a3030", color: "#fde9d9" };
+  return { border: "1px solid #46546c", background: "#2a3548", color: "#e6ebf2" };
 }
 
 function layout(nodes: GraphNode[], edges: GraphEdge[]) {
@@ -58,10 +58,10 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
       target: e.target,
       label: e.label,
       animated: true,
-      markerEnd: { type: MarkerType.ArrowClosed, color: "#b91c1c" },
-      style: { stroke: "#b91c1c", strokeWidth: 1.5 },
-      labelStyle: { fill: "#0f172a", fontSize: 12 },
-      labelBgStyle: { fill: "#ffffff" },
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#f28b82" },
+      style: { stroke: "#f28b82", strokeWidth: 1.5 },
+      labelStyle: { fill: "#e6ebf2", fontSize: 12 },
+      labelBgStyle: { fill: "#212b3b" },
     }));
     return { rfNodes, rfEdges };
   }, [nodes, edges]);
@@ -69,8 +69,8 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
   if (!nodes.length) return <div className="muted p-6 text-sm">No step-by-step picture for this alert.</div>;
   return (
     <div style={{ height }} className="overflow-hidden rounded-xl">
-      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView colorMode="light" nodesConnectable={false} proOptions={{ hideAttribution: true }}>
-        <Background gap={20} color="#e2e8f0" />
+      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView colorMode="dark" nodesConnectable={false} proOptions={{ hideAttribution: true }}>
+        <Background gap={20} color="#2a3548" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

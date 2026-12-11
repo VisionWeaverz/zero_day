@@ -1,35 +1,37 @@
 @import "tailwindcss";
 
 /*
- * ZeroLeak: light "trust navy + gold" theme for bank staff (ui-ux-pro-max: Swiss Minimal style,
- * Banking/Traditional Finance palette, IBM Plex Sans). Light on purpose: it stays readable on a
- * projector. All colours are CSS variables, so the whole app can be re-skinned here.
+ * ZeroLeak: soft dark "navy + gold" theme for everyday bank staff (ui-ux-pro-max: Swiss Minimal
+ * style, banking palette, IBM Plex Sans). No bright white surfaces: muted slate panels, warm gold
+ * accent, every text colour checked at 4.5:1 or better. All colours are CSS variables.
  */
 :root {
-  color-scheme: light;
-  --background: #f8fafc;
-  --panel: #ffffff;
-  --panel-2: #f1f5f9;
-  --foreground: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --brand: #0f172a;
-  --accent: #1e3a8a;
-  --accent-soft: #e0e7ff;
-  --gold: #a16207;
-  --gold-soft: #fef3c7;
-  --critical: #b91c1c;
-  --critical-soft: #fee2e2;
-  --high: #c2410c;
-  --high-soft: #ffedd5;
-  --medium: #a16207;
-  --medium-soft: #fef9c3;
-  --low: #475569;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --track: #e2e8f0;
-  --ring: #1e3a8a;
+  color-scheme: dark;
+  --background: #18202d;
+  --panel: #212b3b;
+  --panel-2: #2a3548;
+  --foreground: #e6ebf2;
+  --muted: #aab5c5;
+  --border: #354156;
+  --border-strong: #46546c;
+  --brand: #121924;
+  --accent: #8db4f7;
+  --on-accent: #0f1a2b;
+  --accent-soft: rgba(141, 180, 247, 0.14);
+  --gold: #e0b45a;
+  --gold-soft: rgba(224, 180, 90, 0.13);
+  --critical: #f28b82;
+  --on-critical: #2b0b09;
+  --critical-soft: rgba(242, 139, 130, 0.14);
+  --high: #f4a668;
+  --high-soft: rgba(244, 166, 104, 0.14);
+  --medium: #e6c35c;
+  --medium-soft: rgba(230, 195, 92, 0.13);
+  --low: #aab5c5;
+  --ok: #7ccf9b;
+  --ok-soft: rgba(124, 207, 155, 0.13);
+  --track: #33405a;
+  --ring: #8db4f7;
 }
 
 @layer base {
@@ -77,8 +79,8 @@
   .panel {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
 
   .muted {
@@ -94,7 +96,7 @@
     align-items: center;
     gap: 0.45rem;
     min-height: 2.5rem;
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 0.5rem 1rem;
     font-size: 0.95rem;
     font-weight: 600;
@@ -117,27 +119,27 @@
   .btn-danger {
     background: var(--critical);
     border-color: var(--critical);
-    color: white;
+    color: var(--on-critical);
   }
 
   .btn-danger:hover {
-    background: #991b1b;
+    background: #f6a59e;
   }
 
   .btn-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: white;
+    color: var(--on-accent);
   }
 
   .btn-primary:hover {
-    background: #172554;
+    background: #a9c7fa;
   }
 
   .input {
     background: var(--panel);
     border: 1px solid var(--border-strong);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 0.5rem 0.8rem;
     font-size: 0.95rem;
     min-height: 2.5rem;
@@ -153,22 +155,22 @@
   .takeaway {
     border-left: 4px solid var(--gold);
     background: var(--gold-soft);
-    border-radius: 8px;
-    padding: 0.85rem 1rem;
-    font-size: 1.05rem;
-    color: #422006;
+    border-radius: 12px;
+    padding: 0.9rem 1.1rem;
+    font-size: 1.08rem;
+    color: var(--foreground);
   }
 
   .takeaway-good {
     border-left-color: var(--ok);
     background: var(--ok-soft);
-    color: #052e16;
+    color: var(--foreground);
   }
 
   .takeaway-bad {
     border-left-color: var(--critical);
     background: var(--critical-soft);
-    color: #450a0a;
+    color: var(--foreground);
   }
 
   /* "Details for analysts": collapsed technical detail. */
@@ -249,10 +251,10 @@
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.5);
+    box-shadow: 0 0 0 0 rgba(242, 139, 130, 0.5);
   }
   100% {
-    box-shadow: 0 0 0 14px rgba(185, 28, 28, 0);
+    box-shadow: 0 0 0 14px rgba(242, 139, 130, 0);
   }
 }
 
@@ -280,4 +282,12 @@
 
 .react-flow__attribution {
   display: none;
+}
+
+.react-flow {
+  --xy-background-color: var(--panel);
+  --xy-controls-button-background-color: var(--panel-2);
+  --xy-controls-button-background-color-hover: var(--border-strong);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
 }
