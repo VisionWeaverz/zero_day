@@ -117,6 +117,33 @@ All thresholds live in `backend/app/config.py` and `backend/app/risk.py`.
 | POST | `/pipeline/run?seed=` | regenerate data and re-score |
 | GET | `/meta/rules` | detection rules with MITRE mapping |
 
+## Red team: attacker LLM vs learning defender (offline)
+
+The default defender is `app/defender/` (see [docs/redteam-contract.md](docs/redteam-contract.md#the-learning-defender)):
+it learns tighter limits from every attack it missed, within hard bounds and a false-alarm check.
+Jury demo script: [docs/DEMO.md](docs/DEMO.md).
+
+
+An attacker LLM served locally by **Ollama** (default `granite4`) plans synthetic attacks on the
+synthetic bank, the detection pipeline scores them, and the attacker adapts to what was caught.
+The headline number per round is **records stolen before detection**. It runs offline only, never
+in live monitoring, and produces metadata-only events in the same schema as the rest of the app.
+
+```bash
+cd backend
+ollama pull granite4 && python -m app.redteam check
+python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam   # add --backend heuristic for no LLM
+```
+
+Normally the attacker runs on **another laptop** and talks to this backend over the Wi-Fi:
+start the backend with `REDTEAM_API_KEY` set and `--host 0.0.0.0`, then on the attacker laptop
+run `python -m app.redteam remote --server http://<server-ip>:8000 --api-key <key>`. Results show
+up live on the dashboard's **Red team** page.
+
+The attacker/defender data contract (scenario and feedback JSON, plug-in interface for the
+defender side) is in [docs/redteam-contract.md](docs/redteam-contract.md), with JSON Schemas in
+`docs/redteam/`.
+
 ## Repo layout
 
 ```
@@ -133,6 +160,8 @@ backend/
     replay.py        NDJSON live replay
     pipeline.py      orchestration + in-memory state
     store.py         optional Postgres persistence
+    redteam/         offline attacker LLM (Ollama), attacker/defender contract, red-team loop
+    defender/        learning defender: streaming Tier 0 rules, Tier 1 on trigger, LLM investigator + tuner
   tests/
 frontend/
   src/

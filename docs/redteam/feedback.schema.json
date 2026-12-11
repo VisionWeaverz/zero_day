@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZeroLeak defender feedback",
+  "type": "object",
+  "required": [
+    "scenario_id",
+    "detected"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string"
+    },
+    "scenario_id": {
+      "type": "string"
+    },
+    "detected": {
+      "type": "boolean"
+    },
+    "detected_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO timestamp the defender acted"
+    },
+    "detection_kind": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "score": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "rules_fired": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "top_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "defender": {
+      "type": "string"
+    },
+    "round": {
+      "type": "integer"
+    },
+    "records_opened_total": {
+      "type": "integer",
+      "description": "filled by the grader"
+    },
+    "records_before_detection": {
+      "type": "integer",
+      "description": "filled by the grader"
+    },
+    "mb_out_total": {
+      "type": "number",
+      "description": "filled by the grader"
+    },
+    "mb_out_before_detection": {
+      "type": "number",
+      "description": "filled by the grader"
+    },
+    "hours_to_detect": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "filled by the grader"
+    }
+  }
+}

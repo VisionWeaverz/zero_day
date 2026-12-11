@@ -7,6 +7,7 @@ import { AlertsPage } from "@/pages/AlertsPage";
 import { EmployeeDetailPage } from "@/pages/EmployeeDetailPage";
 import { EmployeesPage } from "@/pages/EmployeesPage";
 import { OverviewPage } from "@/pages/OverviewPage";
+import { RedTeamPage } from "@/pages/RedTeamPage";
 import { ReplayPage } from "@/pages/ReplayPage";
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
@@ -23,6 +24,7 @@ export function App() {
             <Route path="employees" element={<EmployeesPage />} />
             <Route path="employees/:userId" element={<EmployeeDetailPage />} />
             <Route path="replay" element={<ReplayPage />} />
+            <Route path="redteam" element={<RedTeamPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

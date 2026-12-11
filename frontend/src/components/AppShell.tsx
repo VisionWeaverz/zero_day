@@ -1,4 +1,4 @@
-import { Activity, LayoutDashboard, PlayCircle, ShieldAlert, Users } from "lucide-react";
+import { Activity, Crosshair, LayoutDashboard, PlayCircle, ShieldAlert, Users } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
 
@@ -9,6 +9,7 @@ const links = [
   { to: "/alerts", label: "Alerts", icon: ShieldAlert },
   { to: "/employees", label: "Employees", icon: Users },
   { to: "/replay", label: "Live replay", icon: PlayCircle },
+  { to: "/redteam", label: "Red team", icon: Crosshair },
 ];
 
 export function AppShell() {
