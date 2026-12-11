@@ -16,6 +16,7 @@ from app.detect import RULES, explainer_name
 from app.response import attack_graph, contain, incident_report
 from app.redteam.server import router as redteam_router
 from app.risk import STAGE_LABEL, STAGES
+from app.workgate.router import router as workgate_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -32,6 +33,16 @@ app = FastAPI(title="ZeroLeak API", version="0.1.0", lifespan=lifespan)
 # The UI normally reaches us same-origin through nginx (/api). CORS is for `npm run dev`.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(redteam_router)
+app.include_router(workgate_router)
+
+
+def _gate_alerts():
+    from app.workgate.state import transaction
+    try:
+        with transaction() as state:
+            return list(state['alerts'])
+    except Exception:
+        return []
 
 
 def _records(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -79,6 +90,7 @@ def run_pipeline(seed: int = config.SEED):
 def overview():
     s = pipeline.get()
     days, alerts = s.days, s.alerts
+    alerts = pd.concat([alerts, pd.DataFrame(_gate_alerts())], ignore_index=True)
     trend = (days.groupby("day")
              .agg(avg_score=("daily_score", "mean"), max_score=("daily_score", "max"),
                   unlinked=("unlinked_records", "sum"))
@@ -122,7 +134,7 @@ def overview():
 def list_alerts(severity: str | None = None, kind: str | None = None, status: str | None = None,
                 q: str | None = None, limit: int = Query(50, le=500), offset: int = 0):
     s = pipeline.get()
-    items = [_alert_status(s, a) for a in _records(s.alerts)]
+    items = [_alert_status(s, a) for a in _records(s.alerts)] + _gate_alerts()
     if severity:
         items = [a for a in items if a["severity"] == severity]
     if kind:
@@ -132,13 +144,17 @@ def list_alerts(severity: str | None = None, kind: str | None = None, status: st
     if q:
         ql = q.lower()
         items = [a for a in items if ql in f"{a['user_id']} {a['pseudonym']} {a['title']} {a['branch']}".lower()]
-    facets = {"severity": s.alerts.severity.value_counts().to_dict(), "kind": s.alerts.kind.value_counts().to_dict()}
+    combined = pd.concat([s.alerts, pd.DataFrame(_gate_alerts())], ignore_index=True)
+    facets = {"severity": combined.severity.value_counts().to_dict(), "kind": combined.kind.value_counts().to_dict()}
     return {"items": items[offset:offset + limit], "total": len(items), "facets": facets}
 
 
 def _alert(s: pipeline.State, alert_id: str) -> dict:
     hit = s.alerts[s.alerts.alert_id == alert_id]
     if hit.empty:
+        for event in _gate_alerts():
+            if event["alert_id"] == alert_id:
+                return event
         raise HTTPException(404, "alert not found")
     return _alert_status(s, _records(hit)[0])
 
@@ -147,6 +163,8 @@ def _alert(s: pipeline.State, alert_id: str) -> dict:
 def get_alert(alert_id: str):
     s = pipeline.get()
     a = _alert(s, alert_id)
+    if a['kind'] == 'workgate_hold':
+        return dict(alert=a, employee=dict(user_id=a['user_id'], pseudonym=a['pseudonym'], role=a['role'], branch=a['branch'], unmasked=False, name=None), data_at_risk={}, graph={'nodes': [], 'edges': []}, report={'alert_id': alert_id, 'summary': a['title'], 'mitre': a['mitre'], 'deadlines': [], 'generated_by': 'deterministic gate'}, containment=None)
     e = s.data.employees.set_index("user_id").loc[a["user_id"]].to_dict()
     e["user_id"] = a["user_id"]
     risk = s.at_risk.set_index("user_id").loc[a["user_id"]].to_dict() if a["user_id"] in set(s.at_risk.user_id) else {}
@@ -246,3 +264,14 @@ def replay_stream(user_id: str | None = None, step_seconds: float | None = Query
 @app.get("/meta/rules")
 def rules():
     return [{**r.__dict__, "stage_label": STAGE_LABEL[r.stage]} for r in RULES.values()]
+
+
+@app.post('/alerts/{alert_id}/dismiss')
+def dismiss_gate_alert(alert_id: str):
+    from app.workgate.state import transaction
+    with transaction() as state:
+        for event in state['alerts']:
+            if event['alert_id'] == alert_id:
+                event['status'] = 'dismissed'
+                return event
+    raise HTTPException(404, 'Gate alert not found')

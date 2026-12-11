@@ -21,6 +21,7 @@ export const ALERT_KIND_LABEL: Record<string, string> = {
   attack_chain: "Step-by-step theft",
   low_and_slow: "Slow leak over weeks",
   anomaly: "Unusual behaviour",
+  workgate_hold: "Held before records returned",
 };
 
 /** How an attacker in the attack test got into the account. */

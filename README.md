@@ -195,3 +195,19 @@ detect, join the CERT `answers/` insider list against the alert list (TODO).
 - [ ] Export alerts to QRadar (syslog / LEEF)
 - [ ] Real containment connectors (IdP session revoke, mail rule removal)
 - [ ] Autoencoder as a second detector, compare with Isolation Forest
+
+## Work verification in Attack test
+
+The existing **Attack test** tab (`/redteam`) now includes **Check the work before
+records leave**. It reuses this bank's fictional loan-officer identities and
+customer relationships to demonstrate trusted work scope and a three-record
+shared allowance across two participating record routes, officers and sessions.
+Held requests return no records and appear in Alerts and Summary.
+
+The real Ollama attacker, defender investigator/tuner, training feedback and
+historical detection scores retain their existing behavior. This panel is a
+separate prevention test, not a claim that historical accesses were blocked.
+The earlier standalone loan-document assistant and stage model are not carried
+over: the existing agent receives structured metadata, not loan documents, and
+has no external-report delivery tools. No additional LLM or Guardian model is
+introduced. See [the feasibility decision, manual tests and API](docs/Work-Verification-Integration.md).

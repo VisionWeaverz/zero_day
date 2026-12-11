@@ -7,6 +7,7 @@ import { C, LineChart, StackedBarChart } from "@/components/Charts";
 import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/PageHeader";
 import { StatTile } from "@/components/StatTile";
+import { WorkGatePanel } from "@/components/WorkGatePanel";
 import { getRedTeamRun, getRedTeamRuns, roleLabel, type DefenderState, type RedTeamRound, type RedTeamRun } from "@/lib/api";
 import { ACTION_LABEL, ENTRY_LABEL, limitLabel, ruleLabel, runKindLabel, VERDICT_LABEL } from "@/lib/labels";
 
@@ -56,6 +57,7 @@ export function RedTeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Attack test" what={WHAT} takeaway="Waiting for the test attacker to start. Results appear here round by round, every 5 seconds." />
+        <WorkGatePanel />
         <AnalystDetails title="How to start the test">
           {runs.data.enabled ? (
             <p className="text-sm">Start the attacker on the other laptop:</p>
@@ -96,6 +98,7 @@ export function RedTeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Attack test" what={WHAT} actions={picker} takeaway="The test has started. The first round's results appear here in a moment." />
+        <WorkGatePanel />
       </div>
     );
   }
@@ -136,6 +139,7 @@ export function RedTeamPage() {
   return (
     <div className="space-y-7">
       <PageHeader title="Attack test" what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
+      <WorkGatePanel />
 
       <section aria-label={`Latest round, round ${last.round}`}>
         <h2 className="mb-3">

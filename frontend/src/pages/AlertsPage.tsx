@@ -92,7 +92,7 @@ export function AlertsPage() {
           {
             key: "st",
             header: "Status",
-            render: (a) => (a.status === "contained" ? <span className="font-semibold text-[var(--ok)]">Account locked</span> : <span>Open</span>),
+            render: (a) => (a.status === "contained" ? <span className="font-semibold text-[var(--ok)]">Account locked</span> : <span>{a.status === "dismissed" ? "Dismissed" : "Open"}</span>),
           },
         ]}
       />

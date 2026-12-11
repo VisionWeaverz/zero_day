@@ -23,7 +23,7 @@ def save(state: "State") -> bool:
     try:
         from sqlalchemy import create_engine
 
-        engine = create_engine(config.DATABASE_URL)
+        engine = database_engine(config.DATABASE_URL)
         alerts = state.alerts.copy()
         for col in ("stages", "mitre", "rules", "reasons"):
             alerts[col] = alerts[col].map(json.dumps)
@@ -48,8 +48,18 @@ def ping() -> bool | None:
     try:
         from sqlalchemy import create_engine, text
 
-        with create_engine(config.DATABASE_URL).connect() as conn:
+        with database_engine(config.DATABASE_URL).connect() as conn:
             conn.execute(text("select 1"))
         return True
     except Exception:
         return False
+
+
+# Reused by transactional feature storage. Unlike pipeline snapshots, callers
+# propagate database errors because protected release checks must fail closed.
+from functools import lru_cache
+
+@lru_cache(maxsize=4)
+def database_engine(url: str):
+    from sqlalchemy import create_engine
+    return create_engine(url)

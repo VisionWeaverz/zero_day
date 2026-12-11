@@ -60,7 +60,7 @@ export type Alert = {
   role: string;
   branch: string;
   day: string;
-  kind: "attack_chain" | "low_and_slow" | "anomaly";
+  kind: "attack_chain" | "low_and_slow" | "anomaly" | "workgate_hold";
   score: number;
   severity: Severity;
   daily_score: number;
@@ -70,7 +70,7 @@ export type Alert = {
   mitre: string[];
   rules: RuleHit[];
   reasons: Reason[];
-  status: "open" | "contained";
+  status: "open" | "contained" | "dismissed";
   title: string;
 };
 
@@ -305,3 +305,29 @@ export type RedTeamRun = {
 
 export const getRedTeamRuns = () => request<{ enabled: boolean; items: RedTeamRun[] }>("/redteam/runs");
 export const getRedTeamRun = (id: string) => request<RedTeamRun>(`/redteam/runs/${encodeURIComponent(id)}`);
+
+// Work verification on the participating fictional record routes.
+export type WorkCase = {
+  work_id: string;
+  owner: string;
+  officers: { user_id: string; pseudonym: string; role: string; branch: string }[];
+  assigned_officers: string[];
+  approved_customer_ids: string[];
+  status: string;
+  allowance_limit: number;
+  scope_source: string;
+};
+export type WorkLedger = {
+  items: string[];
+  remaining: number;
+  protected_items_returned: number;
+  items_held_before_return: number;
+};
+export type WorkDecision = { allowed: boolean; reason: string; records: { customer_id: string; text: string }[] };
+export const getWorkCases = () => request<WorkCase[]>("/workgate/cases");
+export const getWorkLedger = (id: string) => request<WorkLedger>(`/workgate/cases/${encodeURIComponent(id)}/ledger`);
+export const readWorkRecords = (endpoint: string, work_id: string, actor: string, session_id: string, customer_ids: string[]) =>
+  request<WorkDecision>(`/workgate/${endpoint}/records`, {
+    method: "POST",
+    body: JSON.stringify({ work_id, actor, session_id, items: customer_ids.map(customer_id => ({ customer_id, doc_type: "customer_record" })) }),
+  });
