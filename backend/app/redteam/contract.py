@@ -127,6 +127,86 @@ def grade(scenario: Scenario, fb: Feedback) -> Feedback:
     return fb
 
 
+def _mb(e: dict[str, Any]) -> float:
+    return round((e.get("bytes") or 0) / 1e6, 1)
+
+
+def _step_label(e: dict[str, Any]) -> str:
+    t = e["event_type"]
+    if t == "logon":
+        unknown = str(e.get("device", "")).startswith("UNKNOWN")
+        return (f"Logged in from an unknown device in {e.get('city')}" if unknown
+                else f"Logged on at the usual workstation in {e.get('city')}")
+    if t == "logoff":
+        return "Logged off"
+    if t == "mail_rule":
+        return f"Set a mailbox rule forwarding mail to {e.get('recipient')}"
+    if t == "archive_create":
+        return f"Zipped data into {e.get('attachment')} ({_mb(e)} MB)"
+    if t == "email_send":
+        return f"Emailed {e.get('attachment')} ({_mb(e)} MB) to {e.get('recipient')}"
+    if t == "file_download":
+        return f"Downloaded {e.get('attachment')} ({_mb(e)} MB) to the workstation"
+    return t.replace("_", " ")
+
+
+def timeline(scenario: Scenario, fb: Feedback | None = None, max_steps: int = 400) -> dict[str, Any]:
+    """Compact, human-readable steps of one attack, for the attacker console.
+
+    Runs of record reads are folded into one step per day ("Opened 412 customer records"), and
+    split in two where the defender acted, so the console can show exactly where the attack was
+    stopped. Only counts and the compiler's fixed labels: no customer ids, no event payloads.
+    """
+    cut = datetime.fromisoformat(fb.detected_at) if (fb and fb.detected and fb.detected_at) else None
+    steps: list[dict[str, Any]] = []
+    days: list[str] = []
+
+    def after(ts: str) -> bool:
+        return cut is not None and datetime.fromisoformat(ts) >= cut
+
+    def flush(reads: list[dict[str, Any]]) -> None:
+        if not reads:
+            return
+        groups: dict[bool, list[dict[str, Any]]] = {}
+        for e in reads:
+            groups.setdefault(after(e["ts"]), []).append(e)
+        for late in (False, True):
+            g = groups.get(late)
+            if not g:
+                continue
+            n = sum(int(e.get("records") or 1) for e in g)
+            fake = sum(1 for e in g if e.get("ticket_ref"))
+            label = f"Opened {n:,} customer record{'s' if n != 1 else ''}"
+            if fake:
+                label += f" ({fake:,} citing made-up ticket numbers)"
+            steps.append({"ts": g[0]["ts"], "end": g[-1]["ts"], "kind": "record_access", "stage": "collection",
+                          "label": label, "records": n, "mb": 0.0, "after_detection": late})
+
+    reads: list[dict[str, Any]] = []
+    for e in sorted(scenario.events, key=lambda e: e["ts"]):
+        day = e["ts"][:10]
+        if not days or days[-1] != day:
+            flush(reads)
+            reads = []
+            days.append(day)
+        if e["event_type"] == "record_access":
+            reads.append(e)
+            continue
+        flush(reads)
+        reads = []
+        steps.append({"ts": e["ts"], "end": e["ts"], "kind": e["event_type"], "stage": e.get("step") or "",
+                      "label": _step_label(e), "records": 0, "mb": _out_mb(e),
+                      "after_detection": after(e["ts"])})
+    flush(reads)
+    for s in steps:
+        s["day"] = days.index(s["ts"][:10]) + 1
+    caught_step = next((i for i, s in enumerate(steps) if s["after_detection"]), None)
+    truncated = len(steps) > max_steps
+    return {"days": len(days), "steps": steps[:max_steps], "truncated": truncated,
+            "detected_at": cut.isoformat(timespec="seconds") if cut else None,
+            "caught_before_step": caught_step}
+
+
 # --- JSON Schemas (written to docs/redteam/*.schema.json by `python -m app.redteam schema`) ---
 
 EVENT_SCHEMA: dict[str, Any] = {

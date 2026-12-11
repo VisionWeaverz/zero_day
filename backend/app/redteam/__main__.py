@@ -4,6 +4,7 @@
   python -m app.redteam run --rounds 5 --per-round 6 --out runs/redteam
   python -m app.redteam run --backend heuristic     no LLM needed
   python -m app.redteam remote --server http://192.168.1.20:8000 --api-key KEY   attacker on this laptop
+  python -m app.redteam ui                          attacker console (web UI) on http://localhost:8800
   python -m app.redteam attack --dir runs/x --round 2    write round_02/scenarios.json only
   python -m app.redteam grade  --dir runs/x --round 2    built-in defender -> round_02/feedback.json
   python -m app.redteam schema --out ../docs/redteam     dump the JSON Schemas of the contract
@@ -69,6 +70,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--replay", default=None,
                    help="re-send the plans of a recorded run (runs/remote/<run_id>), no LLM needed")
 
+    p = sub.add_parser("ui", help="attacker console: pick and launch attacks, watch them live in the browser")
+    p.add_argument("--host", default="127.0.0.1", help="127.0.0.1 = this laptop only (default)")
+    p.add_argument("--port", type=int, default=8800)
+    p.add_argument("--open", action="store_true", help="open the browser")
+
     p = sub.add_parser("attack", help="write one round of scenarios using earlier feedback in --dir")
     common(p)
     p.add_argument("--dir", required=True)
@@ -131,6 +137,11 @@ def main(argv: list[str] | None = None) -> int:
                         "attack-plan": plan_schema()}.items():
             (out / f"{name}.schema.json").write_text(json.dumps(s, indent=2) + "\n")
         print(f"wrote schemas to {out}")
+        return 0
+
+    if a.cmd == "ui":
+        from app.redteam.console import serve
+        serve(a.host, a.port, a.open)
         return 0
 
     if a.cmd == "remote":

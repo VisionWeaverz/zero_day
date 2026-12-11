@@ -10,10 +10,61 @@ bank data, nothing leaves the bank laptop except attack plans and verdicts.
 ```
  Laptop B: ATTACKER                              Laptop A: BANK (main project)
  Ollama + granite4                               ZeroLeak backend + dashboard
- python -m app.redteam remote  ── plans ──▶      /redteam API → learning defender
+ attacker console (python -m app.redteam ui)
+   or python -m app.redteam remote  ── plans ──▶ /redteam API → learning defender
                                ◀── verdicts ──   (Tier 0 rules → Tier 1 ML → Tier 2 LLM)
                                                  Red team page on the projector
 ```
+
+## The attacker console (laptop B)
+
+One command on laptop B opens a web page where you choose and launch attacks and watch them
+unfold live. No Node or npm needed: it is served by the same Python backend code.
+
+```bash
+cd backend && source .venv/bin/activate
+python -m app.redteam ui --open          # http://localhost:8800
+# optional: pre-fill the form
+export REDTEAM_SERVER=http://10.42.0.15:8000 REDTEAM_API_KEY=<key>
+```
+
+![Attacker console after a 3-round run](img/attacker-console.png)
+
+On the page (left column, top to bottom):
+
+1. **Target bank server**: laptop A's address and the shared key, then *Test connection*. It
+   shows the defender's name and the bank's size.
+2. **Attacker brain**: *AI attacker* (Ollama, pick the model), *Rule-based attacker* (no LLM),
+   or *Replay a recorded run* (the backup: re-sends the exact plans of an earlier AI run).
+3. **Opening attacks**: tick ready-made attacks for round 1 (stolen login at night, slow drip
+   insider, fake tickets, service account at night, office-hours takeover, read-only insider),
+   or *Design your own attack* with the same knobs the LLM uses. Tick none and the attacker
+   chooses from round 1. From round 2 the attacker always adapts to what got caught.
+4. **Run**: rounds, attacks per round, defender (*ZeroLeak (learning)* or *Fixed rules
+   (baseline)*), a run name, then **Launch attack**. **Stop** ends the run at the next step.
+
+The right side starts with **What is happening now**, a 7-step bar that lights up the current
+step: *Study results* (what got caught last round), *Thinking*, *Write plan*, *Check plan*,
+*Send plans*, *Judge* (on the bank: events checked, ML wake-ups, LLM reviews, filled in with the
+real numbers when the round lands) and *Learn* (limits the defender tightened). Each attack card
+shows **Thinking…** with a timer and what the attacker is doing: reading the bank summary,
+looking at earlier attempts, waiting for the model to start, writing, checking the plan. Each
+round opens with **What the attacker learned so far** (what was caught and which rules gave it
+away). On a laptop CPU the wait for the model is the long part, so this is what the jury sees.
+
+![Attacker thinking](img/attacker-console-thinking.png)
+
+Then, live: the LLM writing each plan (its raw output scrolling in a dark box),
+the plan as plain chips (account, way in, days, hours, records a day, how data leaves), then the
+bank's verdict per attack: **Caught by ZeroLeak** or **Got through**, the day and time it was
+caught, records taken before that out of records opened, the rules that gave it away, and a
+step-by-step timeline with a green line "ZeroLeak stopped the attack here" (later steps struck
+out). Tiles and a per-round chart add it all up. Reloading the page keeps the run.
+
+Only plans and verdicts cross the network: the console asks the bank for a compact step summary
+(counts and fixed labels, no customer ids or raw events). The console listens on this laptop
+only; add `--host 0.0.0.0` to open it from another device. The run also appears on laptop A's
+Red team page, and every round is saved under `backend/runs/remote/<run_id>/` as with the CLI.
 
 ---
 
@@ -37,7 +88,9 @@ bank data, nothing leaves the bank laptop except attack plans and verdicts.
 
 - [ ] `ollama pull granite4`, then `cd backend && python -m app.redteam check`.
       It times one plan and estimates a round. If one plan takes over a minute, use
-      `ollama pull granite4:micro-h` and add `--model granite4:micro-h` below.
+      `ollama pull granite4:micro-h` and add `--model granite4:micro-h` below (or pick it in the
+      console's model list).
+- [ ] `python -m app.redteam ui --open`, fill in laptop A's address and key, *Test connection*.
 
 **Dress rehearsal (records the backup runs)**, with both laptops on the hotspot:
 
@@ -57,6 +110,9 @@ python -m app.redteam remote --server http://10.42.0.15:8000 --rounds 4 --per-ro
     --label "rehearsal: LLM vs learning defender"
 ```
 
+Or do both rehearsal runs from the attacker console: same settings, defender *Fixed rules
+(baseline)* for the first, *ZeroLeak (learning)* for the second.
+
 - [ ] Each run is saved on laptop B in `backend/runs/remote/<run_id>/`. **Copy both folders to a
       USB stick and to laptop A.** These are the recorded LLM attacks for the backup plan.
 - [ ] Write down the real numbers from the page (records stolen per round, LLM calls, limits
@@ -73,8 +129,8 @@ python -m app.redteam remote --server http://10.42.0.15:8000 --rounds 4 --per-ro
    Restart the backend so the page starts empty (runs live only in memory).
 2. Projector shows `http://localhost:5173/redteam` on laptop A. It refreshes every 5 seconds.
 3. Laptop B: run `curl http://<A-ip>:8000/health`. It must answer. If not, see section 4.
-4. Laptop B terminal visible on a second screen if you have one (the jury likes seeing the LLM
-   think), font large.
+4. Laptop B: attacker console open (`python -m app.redteam ui --open`), connection tested, on a
+   second screen if you have one (the jury likes seeing the LLM think). Zoom the browser to 125%.
 
 ---
 
@@ -100,11 +156,17 @@ design target, not this measurement.
 > real attacker could learn: the bank's size and roles, and after each round which of its
 > attacks were caught and which rules gave it away."
 
-Start it (laptop B):
+Start it from the attacker console (laptop B): *AI attacker*, tick one opening attack (e.g.
+*Stolen login, one loud night*) so round 1 is fast and easy to explain, 4 rounds, 3 attacks per
+round, run name "live", **Launch attack**. Terminal alternative:
 
 ```bash
 python -m app.redteam remote --server http://<A-ip>:8000 --rounds 4 --per-round 3 --label "live"
 ```
+
+While the first plan is being written, point at the dark box:
+> "This is the attacker LLM writing its plan right now. Then the bank judges it. Here: caught on
+> day 1 at 00:41, after 0 of 1,300 records. The green line is where ZeroLeak stopped it."
 
 > "The LLM never writes logs itself. It picks values for 14 bounded knobs: which role to
 > impersonate, how many records a day, office hours or night, how much from the employee's own
@@ -169,6 +231,7 @@ python -m app.redteam remote --server http://localhost:8000 --backend heuristic 
 | Laptop B cannot reach A | Both on the phone hotspot; check `--host 0.0.0.0` and the firewall. Still nothing: **one-laptop mode** below | "Campus Wi-Fi isolates laptops, so we'll run both sides on one machine." |
 | Ollama on B is slow | `--per-round 2`, or Ctrl-C and replay the rehearsal (next row) | "On a CPU each plan takes a while, so here is the run we recorded yesterday." |
 | Ollama on B is down | The attacker fills in with its heuristic and labels each plan `heuristic-fallback` (the "Plans by the attacker LLM" tile shows it). Or replay | Say it is the heuristic attacker. Don't call it the LLM. |
+| Show the recorded LLM run, from the console | Attacker console: *Replay a recorded run*, pick the rehearsal run, **Launch attack**. | Same words as the row below. |
 | Show the recorded LLM run | On B (or A): `python -m app.redteam remote --server http://<A-ip>:8000 --replay runs/remote/<run_id> --label "recorded LLM attack"` | "These are the exact plans the LLM wrote yesterday. The defender is judging them live right now." That is true: only the attacker side is recorded. |
 | Defender LLM on A is down or slow | Nothing to do. `DEFENDER_LLM=auto` falls back to heuristics, the page shows "heuristic". To force it: `export DEFENDER_LLM=off` before starting the backend | "The defender runs fine without its LLM. The rules and the false-alarm check do the safety work." |
 | Backend crashed | Restart uvicorn, then replay | |

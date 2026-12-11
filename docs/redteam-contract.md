@@ -66,6 +66,13 @@ export REDTEAM_API_KEY=paste-the-same-key
 python -m app.redteam remote --server http://192.168.1.20:8000 --rounds 5 --label "demo"
 ```
 
+Or, on the attacker laptop, use the **attacker console**, a web page to choose and launch
+attacks and watch each one unfold live (see [DEMO.md](DEMO.md#the-attacker-console-laptop-b)):
+
+```bash
+python -m app.redteam ui --open        # http://localhost:8800
+```
+
 **3. Watch it** on the dashboard: `http://192.168.1.20:5173/redteam` (Docker) or the Vite dev
 server. The page shows records stolen per round, attacks caught, AI wake-ups and the attacks that
 got through, and refreshes every 5 seconds.
@@ -86,7 +93,7 @@ Notes:
 |---|---|---|---|
 | GET | `/redteam/info` | yes | contract version, bank summary, defender name |
 | POST | `/redteam/runs` | yes | `{label, attacker}` → `{run_id}` |
-| POST | `/redteam/runs/{id}/rounds` | yes | `{round, plans: [{plan, source}]}` or `{round, scenarios: [...]}` → `{round, scenarios, feedback}` |
+| POST | `/redteam/runs/{id}/rounds` | yes | `{round, plans: [{plan, source}]}` or `{round, scenarios: [...]}` → `{round, scenarios, feedback}`. `include_timeline: true` adds a compact `timeline` per scenario (steps with counts and fixed labels, split where the defender acted); the remote client always asks for it |
 | GET | `/redteam/runs`, `/redteam/runs/{id}` | no | metrics per round for the dashboard |
 
 The server compiles plans against its own bank, runs the defender, grades the verdicts, calls
