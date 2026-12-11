@@ -6,11 +6,11 @@ import type { GraphEdge, GraphNode } from "@/lib/api";
 
 /** Adapted from netraom's GraphCanvas: left-to-right layout, cause on the left. */
 function kindStyle(n: GraphNode) {
-  if (n.kind === "identity") return { border: "2px solid #8db4f7", background: "#23324d", color: "#e6ebf2" };
+  if (n.kind === "identity") return { border: "2px solid #ced4da", background: "#1f2e4a", color: "#f8f9fa" };
   if (n.kind === "canary") return { border: "2px solid #f28b82", background: "#3d2a33", color: "#fde2df" };
   if (n.kind === "external") return { border: "2px dashed #f28b82", background: "#33283a", color: "#fde2df" };
   if (n.risky) return { border: "2px solid #f4a668", background: "#3a3030", color: "#fde9d9" };
-  return { border: "1px solid #46546c", background: "#2a3548", color: "#e6ebf2" };
+  return { border: "1px solid rgba(206,212,218,0.4)", background: "#2b3036", color: "#f8f9fa" };
 }
 
 function layout(nodes: GraphNode[], edges: GraphEdge[]) {
@@ -60,8 +60,8 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
       animated: true,
       markerEnd: { type: MarkerType.ArrowClosed, color: "#f28b82" },
       style: { stroke: "#f28b82", strokeWidth: 1.5 },
-      labelStyle: { fill: "#e6ebf2", fontSize: 12 },
-      labelBgStyle: { fill: "#212b3b" },
+      labelStyle: { fill: "#f8f9fa", fontSize: 12 },
+      labelBgStyle: { fill: "#343a40" },
     }));
     return { rfNodes, rfEdges };
   }, [nodes, edges]);
@@ -70,7 +70,7 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
   return (
     <div style={{ height }} className="overflow-hidden rounded-xl">
       <ReactFlow nodes={rfNodes} edges={rfEdges} fitView colorMode="dark" nodesConnectable={false} proOptions={{ hideAttribution: true }}>
-        <Background gap={20} color="#2a3548" />
+        <Background gap={20} color="#414950" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

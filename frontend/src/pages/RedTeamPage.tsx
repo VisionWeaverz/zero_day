@@ -368,7 +368,7 @@ function WhatItLearned({ ds }: { ds: DefenderState }) {
   return (
     <section className="panel p-5">
       <h2 className="flex items-center gap-2">
-        <Sparkles className="h-5 w-5 text-[var(--gold)]" aria-hidden="true" /> What ZeroLeak learned
+        <Sparkles className="h-5 w-5 text-[var(--highlight)]" aria-hidden="true" /> What ZeroLeak learned
       </h2>
       <p className="muted mb-4 text-sm">
         After each round it looked at the attacks it missed and tightened {tightened === 1 ? "1 check" : `${tightened} checks`} in total. Each change

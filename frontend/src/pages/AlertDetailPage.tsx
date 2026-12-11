@@ -82,7 +82,7 @@ export function AlertDetailPage() {
         )}
       </div>
 
-      <section className="panel border-[var(--gold)]/60 p-5">
+      <section className="panel border-[var(--highlight)]/60 p-5">
         <h2 className="mb-3">What you should do</h2>
         <ol className="space-y-3">
           <Step n={1} done={!!containment}>
@@ -191,7 +191,7 @@ export function AlertDetailPage() {
         <div className="grid gap-3 md:grid-cols-2">
           {report.deadlines.map((d) => (
             <div key={d.body} className="flex gap-3 rounded-lg border border-[var(--border)] p-3">
-              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--gold)]" aria-hidden="true" />
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--highlight)]" aria-hidden="true" />
               <div>
                 <div className="font-semibold">{d.body}</div>
                 <div className="text-sm">Due {when(d.due)}</div>
@@ -246,7 +246,7 @@ function Step({ n, done, children }: { n: number; done?: boolean; children: Reac
   return (
     <li className="flex items-start gap-3">
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-[var(--ok)] text-[var(--brand)]" : "bg-[var(--gold)] text-[var(--brand)]"}`}
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-[var(--ok)] text-[var(--brand)]" : "bg-[var(--highlight)] text-[var(--brand)]"}`}
         aria-hidden="true"
       >
         {done ? "✓" : n}

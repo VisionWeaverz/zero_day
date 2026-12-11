@@ -19,7 +19,7 @@ export function AppShell() {
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--brand)] text-[var(--foreground)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <NavLink to="/" className="flex items-center gap-2.5" aria-label="ZeroLeak home">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--gold)] text-[var(--brand)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--highlight)] text-[var(--brand)]">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="leading-tight">

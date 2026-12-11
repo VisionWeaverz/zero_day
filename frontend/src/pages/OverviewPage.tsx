@@ -81,10 +81,12 @@ export function OverviewPage() {
             People to look at first
             <InfoTip text="Worst day's risk: the highest score this person reached on a single day. Built-up 30-day risk: how much suspicious activity has added up over a month, so a slow leak still shows." />
           </h2>
-          <span className="muted text-sm">Click a row for the full story</span>
+          <Link to="/employees" className="text-sm font-semibold text-[var(--accent)] hover:underline">
+            See all staff →
+          </Link>
         </div>
         <DataTable<Overview["top_risky"][number]>
-          rows={d.top_risky}
+          rows={d.top_risky.slice(0, 5)}
           onRowClick={(r) => nav(`/employees/${r.user_id}`)}
           columns={[
             { key: "p", header: "Person", render: (r) => <PersonCell p={r} /> },
@@ -124,7 +126,7 @@ export function OverviewPage() {
             horizontal
             labels={d.by_stage.map((s) => STAGE_LABEL[s.stage] ?? s.label)}
             data={d.by_stage.map((s) => s.count)}
-            colors={[C.navy, C.blue, C.gold, C.orange, C.red]}
+            colors={C.navy}
           />
         </section>
       </div>

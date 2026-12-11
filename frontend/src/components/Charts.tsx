@@ -13,24 +13,24 @@ import {
 import { Bar, Line } from "react-chartjs-2";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Filler, Tooltip, Legend);
-ChartJS.defaults.color = "#aab5c5";
-ChartJS.defaults.borderColor = "#354156";
+ChartJS.defaults.color = "#ced4da";
+ChartJS.defaults.borderColor = "rgba(206, 212, 218, 0.14)";
 ChartJS.defaults.font.family = '"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif';
 ChartJS.defaults.font.size = 13;
 
 /** Chart colours, chosen for contrast on white and on a projector. */
 export const C = {
-  navy: "#8db4f7",
-  blue: "#6fa0f5",
+  navy: "#ced4da",
+  blue: "#adb5bd",
   red: "#f28b82",
   orange: "#f4a668",
-  gold: "#e0b45a",
+  gold: "#adb5bd",
   green: "#7ccf9b",
-  grey: "#7d8aa0",
+  grey: "#868e96",
 };
 
 const legend = { position: "bottom" as const, labels: { boxWidth: 12, boxHeight: 12, padding: 16, font: { size: 13 } } };
-const tooltip = { backgroundColor: "#121924", borderColor: "#46546c", borderWidth: 1, titleFont: { size: 13 }, bodyFont: { size: 13 }, padding: 10 };
+const tooltip = { backgroundColor: "#1f2e4a", borderColor: "rgba(206, 212, 218, 0.32)", borderWidth: 1, titleFont: { size: 13 }, bodyFont: { size: 13 }, padding: 10 };
 
 const base: ChartOptions<"line"> = {
   responsive: true,
