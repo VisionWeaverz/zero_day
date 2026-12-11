@@ -1,0 +1,57 @@
+# ZeroLeak: docker compose up --build, then open http://localhost:5173
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: zeroleak
+      POSTGRES_PASSWORD: zeroleak
+      POSTGRES_DB: zeroleak
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zeroleak -d zeroleak"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://zeroleak:zeroleak@postgres:5432/zeroleak
+      ZEROLEAK_SEED: ${ZEROLEAK_SEED:-42}
+      REPLAY_STEP_SECONDS: ${REPLAY_STEP_SECONDS:-1.2}
+      # Point at unzipped CMU CERT r4.2 CSVs (mounted below) to use real data instead of synthetic.
+      CERT_DIR: ${CERT_DIR:-}
+      # Shared key for the remote attacker LLM (red team). Empty = red-team API off.
+      REDTEAM_API_KEY: ${REDTEAM_API_KEY:-}
+      REDTEAM_DEFENDER: ${REDTEAM_DEFENDER:-}
+      # Defender LLM (investigator + rule tuner): Ollama on the host. auto = use it if it answers.
+      DEFENDER_LLM: ${DEFENDER_LLM:-auto}
+      DEFENDER_OLLAMA_URL: ${DEFENDER_OLLAMA_URL:-http://host.docker.internal:11434}
+      DEFENDER_MODEL: ${DEFENDER_MODEL:-granite4}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/cert:/data/cert:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ui:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    environment:
+      # Browser calls same-origin /api; nginx forwards it to the api container.
+      API_URL: /api
+      API_UPSTREAM: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pg_data:

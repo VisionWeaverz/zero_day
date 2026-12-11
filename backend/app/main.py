@@ -1,0 +1,248 @@
+"""ZeroLeak API. Run: uvicorn app.main:app --reload (from backend/)."""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from typing import Any
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+
+from app import config, pipeline, replay, store
+from app.detect import RULES, explainer_name
+from app.response import attack_graph, contain, incident_report
+from app.redteam.server import router as redteam_router
+from app.risk import STAGE_LABEL, STAGES
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+
+UNMASK_SEVERITIES = {"high", "critical"}
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    pipeline.run()
+    yield
+
+
+app = FastAPI(title="ZeroLeak API", version="0.1.0", lifespan=lifespan)
+# The UI normally reaches us same-origin through nginx (/api). CORS is for `npm run dev`.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(redteam_router)
+
+
+def _records(df: pd.DataFrame) -> list[dict[str, Any]]:
+    return df.astype(object).where(df.notna(), None).to_dict(orient="records")
+
+
+def _employee_view(e: dict, max_sev: str | None) -> dict:
+    """Pseudonymised by default. The real name is shown only once there is a high-risk alert."""
+    out = {k: e[k] for k in ("user_id", "pseudonym", "role", "branch")}
+    out["unmasked"] = max_sev in UNMASK_SEVERITIES
+    out["name"] = e["name"] if out["unmasked"] else None
+    return out
+
+
+def _max_severity(alerts: pd.DataFrame, user_id: str) -> str | None:
+    order = ["low", "medium", "high", "critical"]
+    sev = alerts.loc[alerts.user_id == user_id, "severity"]
+    return max(sev, key=order.index) if len(sev) else None
+
+
+def _alert_status(s: pipeline.State, a: dict) -> dict:
+    if a["user_id"] in s.containment:
+        a = {**a, "status": "contained"}
+    return a
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/ready")
+def ready():
+    s = pipeline.get()
+    return {"ok": True, "events": len(s.tagged), "database": store.ping()}
+
+
+@app.post("/pipeline/run")
+def run_pipeline(seed: int = config.SEED):
+    s = pipeline.run(seed=seed)
+    return {"source": s.source, "events": len(s.tagged), "alerts": len(s.alerts), "took_s": s.took_s}
+
+
+@app.get("/overview")
+def overview():
+    s = pipeline.get()
+    days, alerts = s.days, s.alerts
+    trend = (days.groupby("day")
+             .agg(avg_score=("daily_score", "mean"), max_score=("daily_score", "max"),
+                  unlinked=("unlinked_records", "sum"))
+             .reset_index())
+    alert_counts = alerts.groupby("day").size().rename("alerts")
+    trend = trend.merge(alert_counts, left_on=trend.day.astype(str), right_index=True, how="left")
+    trend["alerts"] = trend.alerts.fillna(0).astype(int)
+    latest = days[days.day == days.day.max()].set_index("user_id")
+    peak = days.groupby("user_id").daily_score.max()
+    top = (s.at_risk.set_index("user_id")
+           .join(latest[["cumulative_risk"]]).join(peak.rename("peak_daily"))
+           .fillna(0).sort_values(["peak_daily", "cumulative_risk"], ascending=False).head(8))
+    emp = s.data.employees.set_index("user_id")
+    stage_counts = {st: int(sum(st in a for a in alerts.stages)) for st in STAGES}
+    return {
+        "source": s.source, "explainer": explainer_name(), "took_s": s.took_s,
+        "period": {"start": s.data.start.isoformat(), "end": s.data.end.isoformat()},
+        "kpis": {
+            "employees": len(s.data.employees),
+            "events": len(s.tagged),
+            "alerts": len(alerts),
+            "critical": int((alerts.severity == "critical").sum()),
+            "contained": len(s.containment),
+            "records_at_risk": int(s.at_risk.records_at_risk.sum()),
+            "mb_sent_out": round(float(s.at_risk.mb_sent_out.sum()), 1),
+            "canary_hits": int(s.at_risk.canary_hits.sum()),
+        },
+        "by_severity": alerts.severity.value_counts().to_dict(),
+        "by_stage": [{"stage": k, "label": STAGE_LABEL[k], "count": v} for k, v in stage_counts.items()],
+        "trend": [{"day": str(r.day), "avg_score": round(r.avg_score, 1), "max_score": r.max_score,
+                   "alerts": r.alerts, "unlinked": int(r.unlinked)} for r in trend.itertuples()],
+        "top_risky": [{**_employee_view({**emp.loc[uid].to_dict(), "user_id": uid}, _max_severity(alerts, uid)),
+                       "peak_daily": r.peak_daily, "cumulative_risk": r.cumulative_risk,
+                       "records_at_risk": int(r.records_at_risk), "mb_sent_out": r.mb_sent_out,
+                       "contained": uid in s.containment}
+                      for uid, r in top.iterrows()],
+    }
+
+
+@app.get("/alerts")
+def list_alerts(severity: str | None = None, kind: str | None = None, status: str | None = None,
+                q: str | None = None, limit: int = Query(50, le=500), offset: int = 0):
+    s = pipeline.get()
+    items = [_alert_status(s, a) for a in _records(s.alerts)]
+    if severity:
+        items = [a for a in items if a["severity"] == severity]
+    if kind:
+        items = [a for a in items if a["kind"] == kind]
+    if status:
+        items = [a for a in items if a["status"] == status]
+    if q:
+        ql = q.lower()
+        items = [a for a in items if ql in f"{a['user_id']} {a['pseudonym']} {a['title']} {a['branch']}".lower()]
+    facets = {"severity": s.alerts.severity.value_counts().to_dict(), "kind": s.alerts.kind.value_counts().to_dict()}
+    return {"items": items[offset:offset + limit], "total": len(items), "facets": facets}
+
+
+def _alert(s: pipeline.State, alert_id: str) -> dict:
+    hit = s.alerts[s.alerts.alert_id == alert_id]
+    if hit.empty:
+        raise HTTPException(404, "alert not found")
+    return _alert_status(s, _records(hit)[0])
+
+
+@app.get("/alerts/{alert_id}")
+def get_alert(alert_id: str):
+    s = pipeline.get()
+    a = _alert(s, alert_id)
+    e = s.data.employees.set_index("user_id").loc[a["user_id"]].to_dict()
+    e["user_id"] = a["user_id"]
+    risk = s.at_risk.set_index("user_id").loc[a["user_id"]].to_dict() if a["user_id"] in set(s.at_risk.user_id) else {}
+    return {
+        "alert": a,
+        "employee": _employee_view(e, a["severity"]),
+        "data_at_risk": risk,
+        "graph": attack_graph(s.tagged, a["user_id"], a["day"]),
+        "report": incident_report(a, e, risk),
+        "containment": s.containment.get(a["user_id"]),
+    }
+
+
+@app.get("/employees")
+def list_employees(q: str | None = None, role: str | None = None, sort: str = "risk"):
+    s = pipeline.get()
+    latest = s.days[s.days.day == s.days.day.max()].set_index("user_id").cumulative_risk
+    peak = s.days.groupby("user_id").daily_score.max()
+    risk = s.at_risk.set_index("user_id")
+    rows = []
+    for e in _records(s.data.employees):
+        uid = e["user_id"]
+        sev = _max_severity(s.alerts, uid)
+        rows.append({
+            **_employee_view(e, sev),
+            "cumulative_risk": float(latest.get(uid, 0)), "peak_daily": float(peak.get(uid, 0)),
+            "records_at_risk": int(risk.records_at_risk.get(uid, 0)),
+            "mb_sent_out": float(risk.mb_sent_out.get(uid, 0)),
+            "alerts": int((s.alerts.user_id == uid).sum()), "max_severity": sev,
+            "contained": uid in s.containment,
+        })
+    if role:
+        rows = [r for r in rows if r["role"] == role]
+    if q:
+        ql = q.lower()
+        rows = [r for r in rows if ql in f"{r['user_id']} {r['pseudonym']} {r['branch']} {r['role']}".lower()]
+    key = {"risk": lambda r: -max(r["peak_daily"], r["cumulative_risk"]),
+           "data": lambda r: -r["records_at_risk"], "id": lambda r: r["user_id"]}.get(sort)
+    if key:
+        rows.sort(key=key)
+    return {"items": rows, "total": len(rows)}
+
+
+@app.get("/employees/{user_id}")
+def get_employee(user_id: str):
+    s = pipeline.get()
+    emp = s.data.employees.set_index("user_id")
+    if user_id not in emp.index:
+        raise HTTPException(404, "employee not found")
+    e = {**emp.loc[user_id].to_dict(), "user_id": user_id}
+    sev = _max_severity(s.alerts, user_id)
+    d = s.days[s.days.user_id == user_id]
+    timeline = [{"day": str(r.day), "daily_score": r.daily_score, "cumulative_risk": r.cumulative_risk,
+                 "ml_score": r.ml_score, "records": int(r.records), "unlinked_records": int(r.unlinked_records),
+                 "ext_attach_mb": r.ext_attach_mb} for r in d.itertuples()]
+    flagged = s.tagged[(s.tagged.user_id == user_id) &
+                       (s.tagged.off_hours | s.tagged.new_device | s.tagged.canary
+                        | ~s.tagged.linked.astype(bool) | s.tagged.external.astype(bool))]
+    recent = flagged.sort_values("ts", ascending=False).head(50)
+    alerts = [_alert_status(s, a) for a in _records(s.alerts[s.alerts.user_id == user_id])]
+    risk = s.at_risk.set_index("user_id")
+    return {
+        "employee": {**_employee_view(e, sev), "usual_device": e["usual_device"], "home_city": e["home_city"]},
+        "max_severity": sev,
+        "data_at_risk": risk.loc[user_id].to_dict() if user_id in risk.index else {},
+        "timeline": timeline,
+        "alerts": alerts,
+        "recent_events": _records(recent[["ts", "event_type", "device", "city", "customer_id", "recipient",
+                                          "attachment", "bytes", "linked", "canary", "off_hours", "new_device"]]
+                                  .assign(ts=recent.ts.astype(str))),
+        "containment": s.containment.get(user_id),
+    }
+
+
+@app.post("/employees/{user_id}/contain")
+def contain_employee(user_id: str, reason: str = "analyst"):
+    s = pipeline.get()
+    if user_id not in set(s.data.employees.user_id):
+        raise HTTPException(404, "employee not found")
+    s.containment[user_id] = contain(user_id, reason)
+    return s.containment[user_id]
+
+
+@app.post("/employees/{user_id}/release")
+def release_employee(user_id: str):
+    s = pipeline.get()
+    s.containment.pop(user_id, None)
+    return {"user_id": user_id, "status": "released"}
+
+
+@app.get("/replay/stream")
+def replay_stream(user_id: str | None = None, step_seconds: float | None = Query(None, ge=0, le=10)):
+    return StreamingResponse(replay.stream(user_id, step_seconds), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/meta/rules")
+def rules():
+    return [{**r.__dict__, "stage_label": STAGE_LABEL[r.stage]} for r in RULES.values()]
