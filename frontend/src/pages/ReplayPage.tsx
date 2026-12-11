@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Play, Square } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { LineChart } from "@/components/Charts";
+import { C, LineChart } from "@/components/Charts";
+import { PageHeader } from "@/components/PageHeader";
 import { riskColor } from "@/components/RiskMeter";
 import { STAGE_LABEL, STAGES, streamNdjson } from "@/lib/api";
 
@@ -14,9 +15,9 @@ type Msg =
   | { type: "error"; message: string };
 
 const PHASES = [
-  { id: "normal", label: "1 Normal day" },
-  { id: "attack", label: "2-3 Attack, risk climbs" },
-  { id: "contained", label: "4 Contained" },
+  { id: "normal", label: "1. A normal working day" },
+  { id: "attack", label: "2. Attacker takes over, risk climbs" },
+  { id: "contained", label: "3. Account locked" },
 ];
 
 export function ReplayPage() {
@@ -53,12 +54,18 @@ export function ReplayPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1>Live attack replay</h1>
-          <p className="muted text-sm">Stolen-mailbox replay of the Bank of Baroda pattern, scored step by step.</p>
-        </div>
-        {running ? (
+      <PageHeader
+        title="Watch an attack"
+        what="Replays a stolen-mailbox attack modelled on the Bank of Baroda case, one action at a time, and shows how the risk score reacts."
+        takeaway={
+          done
+            ? done.contained
+              ? "ZeroLeak locked the account before the customer data left the bank."
+              : "Replay finished."
+            : "Press Start. Watch the score stay low during normal work, then climb as the attacker acts, until ZeroLeak locks the account."
+        }
+        tone={done?.contained ? "good" : "neutral"}
+        actions={running ? (
           <button className="btn" onClick={() => abort.current?.abort()}>
             <Square className="h-4 w-4" /> Stop
           </button>
@@ -67,20 +74,20 @@ export function ReplayPage() {
             <Play className="h-4 w-4" /> {msgs.length ? "Replay again" : "Start replay"}
           </button>
         )}
-      </div>
+      />
 
       <div className="flex flex-wrap gap-2">
         {PHASES.map((p) => (
-          <span key={p.id} className={`rounded-full px-3 py-1 text-xs ${phase === p.id ? "bg-[var(--accent)] text-[#04121c]" : "bg-[var(--panel-2)] muted"}`}>
+          <span key={p.id} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${phase === p.id ? "bg-[var(--accent)] text-white" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
             {p.label}
           </span>
         ))}
       </div>
-      {error ? <p className="text-rose-300">{error}</p> : null}
+      {error ? <p className="text-[var(--critical)]">{error}</p> : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="panel flex flex-col items-center justify-center p-6 text-center">
-          <div className="muted text-xs uppercase tracking-wide">Risk score</div>
+          <div className="muted text-sm font-medium">Risk score (0-100)</div>
           <div className={`mt-2 flex h-36 w-36 items-center justify-center rounded-full border-8 text-5xl font-bold ${score >= 90 ? "pulse" : ""}`} style={{ borderColor: riskColor(score), color: riskColor(score) }}>
             {Math.round(score)}
           </div>
@@ -91,46 +98,47 @@ export function ReplayPage() {
           ) : null}
           <div className="mt-3 flex flex-wrap justify-center gap-1">
             {STAGES.map((s) => (
-              <span key={s} className={`rounded px-2 py-0.5 text-[11px] ${last?.stages.includes(s) ? "bg-rose-500/25 text-rose-200" : "bg-[var(--panel-2)] muted"}`}>
+              <span key={s} className={`rounded px-2 py-0.5 text-xs font-medium ${last?.stages.includes(s) ? "bg-[var(--critical)] text-white" : "bg-[var(--panel-2)] text-[var(--muted)]"}`}>
                 {STAGE_LABEL[s]}
               </span>
             ))}
           </div>
           {done ? (
             <div className={`mt-4 text-sm font-semibold ${done.contained ? "text-[var(--ok)]" : ""}`}>
-              {done.contained ? "Contained before the data left the bank" : "Replay finished"}
+              {done.contained ? "Locked before the data left the bank" : "Replay finished"}
             </div>
           ) : null}
         </section>
 
         <section className="panel p-4 lg:col-span-2">
-          <h2 className="mb-3">Score after each step</h2>
+          <h2 className="mb-3">Risk score after each action</h2>
           <LineChart
             height={220}
             labels={steps.map((s) => s.ts.slice(11, 16))}
-            series={[{ label: "Risk score", data: steps.map((s) => s.score), color: "#f43f5e", fill: true }]}
+            yTitle="Risk score"
+            series={[{ label: "Risk score", data: steps.map((s) => s.score), color: C.red, fill: true }]}
           />
         </section>
       </div>
 
       <section className="panel p-4">
-        <h2 className="mb-3">Timeline</h2>
-        {!msgs.length ? <p className="muted text-sm">Press Start replay.</p> : null}
+        <h2 className="mb-3">What happened, step by step</h2>
+        {!msgs.length ? <p className="muted">Press Start replay to begin.</p> : null}
         <ol className="space-y-2">
           {steps.map((s, i) => (
-            <li key={i} className="step-in flex items-start gap-3 text-sm">
-              <span className="mono muted w-12 shrink-0 text-xs">{s.ts.slice(11, 16)}</span>
-              <span className="mono w-10 shrink-0 text-right text-xs font-semibold" style={{ color: riskColor(s.score) }}>
+            <li key={i} className="step-in flex items-start gap-3">
+              <span className="mono muted w-12 shrink-0 text-sm">{s.ts.slice(11, 16)}</span>
+              <span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums" style={{ color: riskColor(s.score) }}>
                 {Math.round(s.score)}
               </span>
               <span>
                 <span className="font-medium">{s.title}</span> <span className="muted">· {s.detail}</span>
-                {s.phase === "attack" && s.signals.length ? <span className="muted block text-xs">{s.signals[s.signals.length - 1]}</span> : null}
+                {s.phase === "attack" && s.signals.length ? <span className="muted block text-sm">{s.signals[s.signals.length - 1]}</span> : null}
               </span>
             </li>
           ))}
           {actions.map((a) => (
-            <li key={a.action} className="step-in flex items-start gap-3 text-sm text-[var(--ok)]">
+            <li key={a.action} className="step-in flex items-start gap-3 font-medium text-[var(--ok)]">
               <span className="w-12 shrink-0" />
               <span className="w-10 shrink-0 text-right">✓</span>
               <span>{a.label} <span className="muted text-xs">(simulated)</span></span>

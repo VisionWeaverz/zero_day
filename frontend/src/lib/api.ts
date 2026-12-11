@@ -212,11 +212,11 @@ export async function streamNdjson<T>(path: string, onLine: (obj: T) => void, si
 }
 
 export const STAGE_LABEL: Record<string, string> = {
-  initial_access: "Odd login",
-  persistence: "Mail forwarding",
-  collection: "Mass / unlinked access",
-  staging: "Zip",
-  exfiltration: "Sent outside",
+  initial_access: "Unusual login",
+  persistence: "Mail forwarded outside",
+  collection: "Records opened without reason",
+  staging: "Files zipped",
+  exfiltration: "Data sent outside",
 };
 export const STAGES = Object.keys(STAGE_LABEL);
 

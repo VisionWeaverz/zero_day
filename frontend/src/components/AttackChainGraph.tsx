@@ -6,11 +6,11 @@ import type { GraphEdge, GraphNode } from "@/lib/api";
 
 /** Adapted from netraom's GraphCanvas: left-to-right layout, cause on the left. */
 function kindStyle(n: GraphNode) {
-  if (n.kind === "identity") return { border: "2px solid #38bdf8", background: "#0c2333", color: "#d7f1ff" };
-  if (n.kind === "canary") return { border: "2px solid #f43f5e", background: "#3a0d18", color: "#ffd5dd" };
-  if (n.kind === "external") return { border: "2px dashed #f43f5e", background: "#2a0f16", color: "#ffd5dd" };
-  if (n.risky) return { border: "2px solid #fb923c", background: "#2e1a0c", color: "#ffe6d1" };
-  return { border: "1px solid #334155", background: "#121a2e", color: "#e6ecf7" };
+  if (n.kind === "identity") return { border: "2px solid #1e3a8a", background: "#e0e7ff", color: "#0f172a" };
+  if (n.kind === "canary") return { border: "2px solid #b91c1c", background: "#fee2e2", color: "#450a0a" };
+  if (n.kind === "external") return { border: "2px dashed #b91c1c", background: "#fef2f2", color: "#450a0a" };
+  if (n.risky) return { border: "2px solid #c2410c", background: "#ffedd5", color: "#431407" };
+  return { border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a" };
 }
 
 function layout(nodes: GraphNode[], edges: GraphEdge[]) {
@@ -47,10 +47,10 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
     const rfNodes: Node[] = nodes.map((n) => ({
       id: n.id,
       position: pos.get(n.id) ?? { x: 0, y: 0 },
-      data: { label: n.label },
+      data: { label: n.label.replace(/canary/gi, "Trap (decoy)") },
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
-      style: { ...kindStyle(n), borderRadius: 10, fontSize: 12, width: 190, padding: 8 },
+      style: { ...kindStyle(n), borderRadius: 10, fontSize: 13, width: 190, padding: 8 },
     }));
     const rfEdges: Edge[] = edges.map((e) => ({
       id: e.id,
@@ -58,19 +58,19 @@ export function AttackChainGraph({ nodes, edges, height = 340 }: { nodes: GraphN
       target: e.target,
       label: e.label,
       animated: true,
-      markerEnd: { type: MarkerType.ArrowClosed, color: "#f43f5e" },
-      style: { stroke: "#f43f5e" },
-      labelStyle: { fill: "#e6ecf7", fontSize: 11 },
-      labelBgStyle: { fill: "#0b1020" },
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#b91c1c" },
+      style: { stroke: "#b91c1c", strokeWidth: 1.5 },
+      labelStyle: { fill: "#0f172a", fontSize: 12 },
+      labelBgStyle: { fill: "#ffffff" },
     }));
     return { rfNodes, rfEdges };
   }, [nodes, edges]);
 
-  if (!nodes.length) return <div className="muted p-6 text-sm">No chain for this alert.</div>;
+  if (!nodes.length) return <div className="muted p-6 text-sm">No step-by-step picture for this alert.</div>;
   return (
     <div style={{ height }} className="overflow-hidden rounded-xl">
-      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView colorMode="dark" nodesConnectable={false} proOptions={{ hideAttribution: true }}>
-        <Background gap={20} color="#1e293b" />
+      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView colorMode="light" nodesConnectable={false} proOptions={{ hideAttribution: true }}>
+        <Background gap={20} color="#e2e8f0" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

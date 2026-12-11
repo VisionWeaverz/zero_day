@@ -13,38 +13,73 @@ import {
 import { Bar, Line } from "react-chartjs-2";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Filler, Tooltip, Legend);
-ChartJS.defaults.color = "#8b98b4";
-ChartJS.defaults.borderColor = "rgba(148,163,196,0.12)";
-ChartJS.defaults.font.family = "ui-sans-serif, system-ui, sans-serif";
+ChartJS.defaults.color = "#334155";
+ChartJS.defaults.borderColor = "#e2e8f0";
+ChartJS.defaults.font.family = '"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif';
+ChartJS.defaults.font.size = 13;
+
+/** Chart colours, chosen for contrast on white and on a projector. */
+export const C = {
+  navy: "#1e3a8a",
+  blue: "#2563eb",
+  red: "#b91c1c",
+  orange: "#c2410c",
+  gold: "#a16207",
+  green: "#15803d",
+  grey: "#94a3b8",
+};
+
+const legend = { position: "bottom" as const, labels: { boxWidth: 12, boxHeight: 12, padding: 16, font: { size: 13 } } };
+const tooltip = { backgroundColor: "#0f172a", titleFont: { size: 13 }, bodyFont: { size: 13 }, padding: 10 };
 
 const base: ChartOptions<"line"> = {
   responsive: true,
   maintainAspectRatio: false,
   interaction: { mode: "index", intersect: false },
-  plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10 } } },
+  plugins: { legend, tooltip },
   scales: { y: { min: 0, max: 100, ticks: { stepSize: 25 } }, x: { grid: { display: false } } },
 };
 
 export type Series = { label: string; data: number[]; color: string; fill?: boolean; dashed?: boolean };
 
-export function LineChart({ labels, series, height = 240, yMax = 100 }: { labels: string[]; series: Series[]; height?: number; yMax?: number }) {
+export function LineChart({
+  labels,
+  series,
+  height = 260,
+  yMax = 100,
+  yTitle,
+  xTitle,
+}: {
+  labels: string[];
+  series: Series[];
+  height?: number;
+  yMax?: number;
+  yTitle?: string;
+  xTitle?: string;
+}) {
   return (
     <div style={{ height }}>
       <Line
-        options={{ ...base, scales: { ...base.scales, y: { min: 0, max: yMax } } }}
+        options={{
+          ...base,
+          scales: {
+            x: { grid: { display: false }, title: xTitle ? { display: true, text: xTitle } : undefined },
+            y: { min: 0, max: yMax, title: yTitle ? { display: true, text: yTitle } : undefined, ticks: { precision: 0 } },
+          },
+        }}
         data={{
           labels,
           datasets: series.map((s) => ({
             label: s.label,
             data: s.data,
             borderColor: s.color,
-            backgroundColor: s.fill ? `${s.color}22` : s.color,
+            backgroundColor: s.fill ? `${s.color}1f` : s.color,
             fill: s.fill ?? false,
             tension: 0.3,
-            pointRadius: 0,
-            pointHoverRadius: 4,
-            borderWidth: 2,
-            borderDash: s.dashed ? [5, 4] : undefined,
+            pointRadius: labels.length <= 12 ? 4 : 0,
+            pointHoverRadius: 5,
+            borderWidth: 2.5,
+            borderDash: s.dashed ? [6, 4] : undefined,
           })),
         }}
       />
@@ -52,7 +87,19 @@ export function LineChart({ labels, series, height = 240, yMax = 100 }: { labels
   );
 }
 
-export function BarChart({ labels, data, colors, height = 220, horizontal = false }: { labels: string[]; data: number[]; colors: string[] | string; height?: number; horizontal?: boolean }) {
+export function BarChart({
+  labels,
+  data,
+  colors,
+  height = 240,
+  horizontal = false,
+}: {
+  labels: string[];
+  data: number[];
+  colors: string[] | string;
+  height?: number;
+  horizontal?: boolean;
+}) {
   return (
     <div style={{ height }}>
       <Bar
@@ -60,13 +107,47 @@ export function BarChart({ labels, data, colors, height = 220, horizontal = fals
           responsive: true,
           maintainAspectRatio: false,
           indexAxis: horizontal ? "y" : "x",
-          plugins: { legend: { display: false } },
+          plugins: { legend: { display: false }, tooltip },
           scales: {
             x: { grid: { display: !horizontal }, beginAtZero: true, ticks: { precision: 0 } },
             y: { grid: { display: !horizontal }, beginAtZero: true, ticks: { precision: 0 } },
           },
         }}
-        data={{ labels, datasets: [{ data, backgroundColor: colors, borderRadius: 6, maxBarThickness: 36 }] }}
+        data={{ labels, datasets: [{ data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 40 }] }}
+      />
+    </div>
+  );
+}
+
+/** Stacked bars, e.g. attacks stopped vs attacks that got through, per round. */
+export function StackedBarChart({
+  labels,
+  series,
+  height = 260,
+  yTitle,
+}: {
+  labels: string[];
+  series: { label: string; data: number[]; color: string }[];
+  height?: number;
+  yTitle?: string;
+}) {
+  return (
+    <div style={{ height }}>
+      <Bar
+        options={{
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend, tooltip },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: yTitle ? { display: true, text: yTitle } : undefined },
+          },
+        }}
+        data={{
+          labels,
+          datasets: series.map((s) => ({ label: s.label, data: s.data, backgroundColor: s.color, borderRadius: 3, maxBarThickness: 56 })),
+        }}
       />
     </div>
   );
