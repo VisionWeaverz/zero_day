@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Facts } from "@/components/CaseCard";
-import { LockControl } from "@/components/LockControl";
+import { LockControl, sevColor } from "@/components/LockControl";
 import { BarChart, C, LineChart } from "@/components/Charts";
 import { RiskMeter } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { Card, Unavailable, WsHead } from "@/components/Workspace";
-import { getAlerts, getEmployee, getEmployees, getOverview, roleLabel, type Alert, type Severity } from "@/lib/api";
+import { getAlerts, getLocks, getEmployee, getEmployees, getOverview, roleLabel, type Alert, type Severity } from "@/lib/api";
 import { ALERT_KIND_LABEL, SEVERITY_LABEL } from "@/lib/labels";
 import { facts, niceDay, personName } from "@/lib/story";
 
@@ -76,8 +76,8 @@ const countBy = <T,>(xs: T[], f: (x: T) => string) => xs.reduce<Record<string, n
 
 /** Manager overview: what is at risk, who is riskiest, and what is open. */
 export function ManagerOverviewPage() {
-  const ov = useQuery({ queryKey: ["overview"], queryFn: getOverview, refetchInterval: 15_000 });
-  const openQ = useQuery({ queryKey: ["alerts", { status: "open" }], queryFn: () => getAlerts({ status: "open" }), refetchInterval: 15_000 });
+  const ov = useQuery({ queryKey: ["overview"], queryFn: getOverview, refetchInterval: 4_000 });
+  const openQ = useQuery({ queryKey: ["alerts", { status: "open" }], queryFn: () => getAlerts({ status: "open" }), refetchInterval: 4_000 });
   const emps = useQuery({ queryKey: ["employees", {}], queryFn: () => getEmployees() });
 
   const d = ov.data;
@@ -96,6 +96,7 @@ export function ManagerOverviewPage() {
         what="Customer files at risk, the staff behind them, and the cases still open."
         action={d ? <span className="panel px-3 py-2 text-sm text-[var(--muted)]">Reporting window · {niceDay(d.period.start)} to {niceDay(d.period.end)}</span> : null}
       />
+      <LockedAccounts />
       <QueryState q={ov}>
         {d ? (
           <div className="space-y-4">
@@ -114,7 +115,7 @@ export function ManagerOverviewPage() {
                 value={openQ.data ? openQ.data.total.toLocaleString() : "…"}
                 detail={`Across all levels · ${d.kpis.alerts.toLocaleString()} total alerts`}
               />
-              <Tile icon={<Lock className="h-4 w-4" />} label="Accounts locked" value={d.kpis.contained} detail="Simulated locks in this demo" />
+              <Tile icon={<Lock className="h-4 w-4" />} label="Accounts locked" value={d.kpis.contained} detail="Saved on the server; unlock below" />
             </div>
 
             <div className="ws-grid">
@@ -390,3 +391,41 @@ export function ManagerReportsPage() {
   );
 }
 
+
+/** Locked accounts, newest first. Automatic locks come from the work check and need a decision. */
+function LockedAccounts() {
+  const q = useQuery({ queryKey: ["locks"], queryFn: getLocks, refetchInterval: 4_000 });
+  const rows = q.data ?? [];
+  if (!rows.length) return null;
+  return (
+    <section className="panel mb-4 overflow-hidden" aria-live="polite">
+      <div className="ws-card-head">
+        <h2 className="flex items-center gap-2">
+          <Lock className="h-4 w-4" aria-hidden="true" /> Locked accounts · {rows.length}
+        </h2>
+        <span className="muted text-sm">Unlock if it was a false alarm</span>
+      </div>
+      <ul className="divide-y divide-[var(--border)]">
+        {rows.map((r) => (
+          <li key={r.user_id} className="flex flex-wrap items-start gap-4 border-l-4 px-5 py-3" style={{ borderLeftColor: sevColor(r.severity) }}>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/staff/${r.user_id}`} className="font-semibold hover:underline">
+                  {r.name}
+                </Link>
+                <span className="muted text-sm capitalize">
+                  {r.role.replace(/_/g, " ")} · {r.branch}
+                </span>
+                <SeverityBadge severity={r.severity} />
+                {r.auto ? <span className="rounded-full bg-[var(--high-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--high)]">Locked automatically</span> : null}
+              </div>
+              <p className="mt-1 text-sm">{r.manager_reason}</p>
+              <p className="muted text-xs">{new Date(r.at).toLocaleString()}</p>
+            </div>
+            <LockControl userId={r.user_id} name={r.name} locked compact />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

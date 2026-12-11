@@ -89,3 +89,35 @@ def reasons(severity: str | None, kind: str | None, at_risk: dict) -> dict:
     if not what and not facts:
         manager += " No open alert: lock only if you have another reason."
     return {"severity": sev, "manager_reason": manager, "employee_reason": _EMPLOYEE[sev]}
+
+
+# What the work check said, in plain words for the manager and the employee.
+_PLAIN = [
+    ("outside trusted work scope", "asked for customer files that are not part of their approved work",
+     "you asked for customer files that are not part of your approved work"),
+    ("allowance exhausted", "asked for more customer files than their approved work allows",
+     "you asked for more customer files than your approved work allows"),
+]
+
+
+def auto_lock(user_id: str, gate_reason: str) -> dict | None:
+    """Lock an account the moment the work check holds a suspicious request. Returns the lock, or None."""
+    from app import pipeline
+    from app.response import contain
+
+    s = pipeline.get()
+    if user_id in s.containment or user_id not in set(s.data.employees.user_id):
+        return None
+    them, you = next(((m, y) for key, m, y in _PLAIN if key in gate_reason.lower()),
+                     ("made a file request the work check could not approve",
+                      "you made a file request the work check could not approve"))
+    s.containment[user_id] = {
+        **contain(user_id, "auto: work check"),
+        "severity": "high",
+        "auto": True,
+        "manager_reason": f"This person {them}. Nothing was returned.",
+        "employee_reason": f"Your account was locked automatically because {you}. No files were shown. "
+                           "Your manager has been told. Please contact your manager if this was a mistake.",
+    }
+    save(s.containment)
+    return s.containment[user_id]

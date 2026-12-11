@@ -20,7 +20,6 @@ from app.workgate.router import router as workgate_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
-UNMASK_SEVERITIES = {"high", "critical"}
 
 
 @asynccontextmanager
@@ -50,10 +49,10 @@ def _records(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def _employee_view(e: dict, max_sev: str | None) -> dict:
-    """Pseudonymised by default. The real name is shown only once there is a high-risk alert."""
+    """Every staff member is shown by their standard name (all names are made up for the demo)."""
     out = {k: e[k] for k in ("user_id", "pseudonym", "role", "branch")}
-    out["unmasked"] = max_sev in UNMASK_SEVERITIES
-    out["name"] = e["name"] if out["unmasked"] else None
+    out["unmasked"] = True
+    out["name"] = e.get("name") or e["pseudonym"]
     return out
 
 
@@ -278,6 +277,21 @@ def release_employee(user_id: str):
     s.containment.pop(user_id, None)
     locks.save(s.containment)
     return {"user_id": user_id, "status": "released"}
+
+
+@app.get("/locks")
+def list_locks():
+    """Every locked account, newest first, with the person's name: what the manager must see."""
+    s = pipeline.get()
+    emps = s.data.employees.set_index("user_id")
+    rows = []
+    for uid, c in s.containment.items():
+        e = emps.loc[uid] if uid in emps.index else None
+        rows.append({"user_id": uid, "name": e["name"] if e is not None and "name" in e else uid,
+                     "role": e["role"] if e is not None else "", "branch": e["branch"] if e is not None else "",
+                     "at": c["at"], "severity": c.get("severity", "low"), "auto": bool(c.get("auto")),
+                     "manager_reason": c.get("manager_reason") or f"Locked by {c.get('reason', 'staff')}."})
+    return sorted(rows, key=lambda r: r["at"], reverse=True)
 
 
 @app.get("/employees/{user_id}/account-status")

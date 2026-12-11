@@ -67,8 +67,9 @@ def _employees(rng: np.random.Generator, n: int) -> pd.DataFrame:
         branch = BRANCHES[i % len(BRANCHES)]
         rows.append({
             "user_id": uid,
-            "pseudonym": pseudonym(uid),
-            "name": f"{FIRST[i % len(FIRST)]} {LAST[(i * 7) % len(LAST)]}",
+            # One standard staff name per person, unique, used everywhere in the demo.
+            "name": (name := f"{FIRST[i % len(FIRST)]} {LAST[(i * 7 + i // len(FIRST)) % len(LAST)]}"),
+            "pseudonym": name,
             "role": roles[i],
             "branch": branch,
             "home_city": branch,

@@ -254,7 +254,7 @@ class LearningDefender:
     def _case(self, s: Scenario, v: Verdict, i: int, verdict: str, action: str, source: str,
               reasons: list[str]) -> None:
         self.cases.append({"round": s.round, "scenario_id": s.scenario_id,
-                           "account": pseudonym(s.target["user_id"]), "role": s.target.get("role"),
+                           "account": s.target.get("name") or pseudonym(s.target["user_id"]), "role": s.target.get("role"),
                            "at": v.ts(i), "risk": round(dict(v.risk_at).get(i, v.max_risk), 1),
                            "verdict": verdict, "action": action, "by": source,
                            "rules": reasons or v.rules_before(i)})

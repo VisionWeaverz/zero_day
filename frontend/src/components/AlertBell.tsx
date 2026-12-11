@@ -9,9 +9,10 @@ import { plainTitle } from "@/lib/labels";
 
 export function AlertBell() {
   const [open, setOpen] = useState(false);
-  const feed = useQuery({ queryKey: ["alerts", {}], queryFn: () => getAlerts(), refetchInterval: 15_000 });
+  const feed = useQuery({ queryKey: ["alerts", {}], queryFn: () => getAlerts(), refetchInterval: 4_000 });
   const openItems = (feed.data?.items ?? []).filter((a) => a.status === "open");
   const critical = openItems.filter((a) => a.severity === "critical").length;
+  const urgent = openItems.filter((a) => a.severity === "critical" || a.severity === "high").length;
 
   return (
     <div className="relative">
@@ -23,9 +24,9 @@ export function AlertBell() {
         onClick={() => setOpen((v) => !v)}
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
-        {critical > 0 ? (
-          <span className="pulse absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--critical)] px-1 text-center text-[11px] font-bold leading-5 text-[var(--on-critical)] ring-2 ring-white">
-            {critical}
+        {urgent > 0 ? (
+          <span className={`pulse absolute -right-1 -top-1 min-w-5 rounded-full ${critical ? "bg-[var(--critical)]" : "bg-[var(--high)]"} px-1 text-center text-[11px] font-bold leading-5 text-white ring-2 ring-white`}>
+            {urgent}
           </span>
         ) : null}
       </button>

@@ -37,9 +37,12 @@ def records(endpoint: str, req: RecordRequest):
         return dict(allowed=False, reason="Account locked by your manager; no files returned", records=[], ledger=None)
     try:
         with transaction() as state:
-            return release(state, req.work_id, req.actor, [item.model_dump() for item in req.items], endpoint, req.session_id)
+            result = release(state, req.work_id, req.actor, [item.model_dump() for item in req.items], endpoint, req.session_id)
     except Exception:
         raise HTTPException(503, "Work verification unavailable; held before return")
+    if not result["allowed"] and locks.auto_lock(req.actor, result["reason"]):
+        result = {**result, "account_locked": True}
+    return result
 
 
 @router.get("/cases/{work_id}/ledger")

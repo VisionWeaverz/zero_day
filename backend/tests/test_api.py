@@ -14,11 +14,11 @@ def test_api_smoke():
         top = alerts["items"][0]
         detail = c.get(f"/alerts/{top['alert_id']}").json()
         assert detail["graph"]["nodes"] and detail["report"]["deadlines"]
-        assert detail["employee"]["unmasked"] is True  # critical alert unmasks the person
+        assert detail["employee"]["name"]  # everyone is shown by their standard name
         emps = c.get("/employees").json()["items"]
         assert emps[0]["user_id"] == top["user_id"]
         quiet = emps[-1]
-        assert quiet["name"] is None  # pseudonymised until a high-risk alert
+        assert quiet["name"] and quiet["name"] == quiet["pseudonym"]
         e = c.get(f"/employees/{top['user_id']}").json()
         assert e["timeline"] and e["alerts"]
         assert c.post(f"/employees/{top['user_id']}/contain").json()["status"] == "contained"
@@ -73,3 +73,25 @@ def test_locked_account_gets_no_files_from_the_work_check():
             assert d["allowed"] is False and "locked" in d["reason"].lower() and d["records"] == []
         finally:
             c.post(f"/employees/{officer}/release")
+
+
+def test_suspicious_request_locks_the_account_and_tells_the_manager():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        case = c.get("/workgate/cases").json()[0]
+        officer = case["assigned_officers"][0]
+        try:
+            body = {"work_id": case["work_id"], "actor": officer, "session_id": "t",
+                    "items": [{"customer_id": "C99999"}]}  # not part of the approved work
+            d = c.post("/workgate/loan-portal/records", json=body).json()
+            assert d["allowed"] is False and d["account_locked"] is True
+            mine = c.get(f"/employees/{officer}/account-status").json()
+            assert mine["locked"] and "automatically" in mine["reason"]
+            lock = next(x for x in c.get("/locks").json() if x["user_id"] == officer)
+            assert lock["auto"] and lock["name"] and "approved work" in lock["manager_reason"]
+        finally:
+            c.post(f"/employees/{officer}/release")
+        assert c.get(f"/employees/{officer}/account-status").json()["locked"] is False

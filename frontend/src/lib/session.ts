@@ -16,7 +16,7 @@ export const DEMO_ACCOUNTS: Record<string, Omit<Session, "email">> = {
   "manager@zeroleak.example": { role: "manager", name: "Branch manager (demo)" },
   "analyst@zeroleak.example": { role: "analyst", name: "Security analyst (demo)" },
   // A real staff member from the made-up bank, so the work check has their approved work.
-  "employee@zeroleak.example": { role: "employee", name: "Loan officer E001 (demo)", employeeId: "E001" },
+  "employee@zeroleak.example": { role: "employee", name: "Asha Rao (demo)", employeeId: "E001" },
 };
 
 export const ROLE_LABEL: Record<WorkspaceRole, string> = { manager: "Manager", analyst: "Analyst", employee: "Employee" };

@@ -79,7 +79,7 @@ export function MyAccessPage() {
   const session = useSession();
   const me = session?.employeeId ?? "";
   const cases = useQuery({ queryKey: ["work-cases"], queryFn: getWorkCases });
-  const status = useQuery({ queryKey: ["account-status", me], queryFn: () => getAccountStatus(me), enabled: !!me, refetchInterval: 10_000 });
+  const status = useQuery({ queryKey: ["account-status", me], queryFn: () => getAccountStatus(me), enabled: !!me, refetchInterval: 4_000 });
   const locked = status.data?.locked ?? false;
   const mine = (cases.data ?? []).filter((c) => c.assigned_officers.includes(me));
 
@@ -145,6 +145,8 @@ function WorkItem({ c, me, locked }: { c: WorkCase; me: string; locked: boolean 
       await qc.invalidateQueries({ queryKey: ["work-ledger"] });
       await qc.invalidateQueries({ queryKey: ["alerts"] });
       await qc.invalidateQueries({ queryKey: ["overview"] });
+      await qc.invalidateQueries({ queryKey: ["account-status"] });
+      await qc.invalidateQueries({ queryKey: ["locks"] });
     }
   };
 

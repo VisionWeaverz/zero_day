@@ -92,6 +92,8 @@ export type Containment = {
   manager_reason?: string;
   employee_reason?: string;
 };
+export type LockRow = { user_id: string; name: string; role: string; branch: string; at: string; severity: Severity; auto: boolean; manager_reason: string };
+export const getLocks = () => request<LockRow[]>("/locks");
 export type LockReasons = { severity: Severity; manager_reason: string; employee_reason: string };
 export type AccountStatus = { user_id: string; locked: boolean; at?: string; severity?: Severity; reason?: string };
 
