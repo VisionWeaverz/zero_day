@@ -50,6 +50,7 @@ export const RULE_LABEL: Record<string, string> = {
   forward_rule: "Mail set to forward outside the bank",
   suspicious_login: "Login from a device this person never used",
   new_location: "Login from a city this person never used",
+  takeover_login: "New device and new city on the same day (likely stolen login)",
   offhours_login: "Login at an unusual hour",
   need_to_know: "Records opened today with no work reason",
   data_at_risk_30d: "Too many records opened without a work reason in 30 days",

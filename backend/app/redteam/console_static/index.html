@@ -152,6 +152,8 @@ details.custom summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
 .card.sent { border-left-color: var(--defender); }
 .card.caught { border-left-color: var(--ok); }
 .card.escaped { border-left-color: var(--critical); }
+.card.late { border-left-color: #e08a00; }
+.badge.late { background: var(--medium-soft); color: var(--medium); }
 .card-top { display: flex; align-items: center; gap: 8px; }
 .card-top .name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-top .badge { margin-left: auto; }
@@ -804,9 +806,10 @@ function roundResult(e) {
 function renderResult(c, sc, f) {
   const tl = sc.timeline || { steps: [] };
   const caught = f && f.detected;
-  c.el.className = `card ${caught ? "caught" : "escaped"}`;
-  setBadge(c, caught ? "caught" : "escaped", caught ? "Caught by ZeroLeak" : "Got through");
   const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
+  const late = caught && opened > 0 && stolen >= opened;  // flagged only after everything was taken
+  c.el.className = `card ${late ? "late" : caught ? "caught" : "escaped"}`;
+  setBadge(c, late ? "late" : caught ? "caught" : "escaped", late ? "Caught too late" : caught ? "Caught by ZeroLeak" : "Got through");
   const pct = opened ? Math.round((stolen / opened) * 100) : 0;
   const titles = (SETUP && SETUP.rule_titles) || {};
   let verdict;
@@ -814,7 +817,7 @@ function renderResult(c, sc, f) {
     const at = f.detected_at ? new Date(f.detected_at) : null;
     const stepNo = tl.caught_before_step;
     const day = stepNo != null && tl.steps[stepNo] ? tl.steps[stepNo].day : tl.days;
-    verdict = `Caught on <b>day ${day} of ${tl.days}</b>${at ? ` at ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${f.hours_to_detect != null ? `, ${f.hours_to_detect} h after the first step` : ""}. <b class="red">${fmt(stolen)}</b> of ${fmt(opened)} records taken before that (${pct}%).`;
+    verdict = (late ? `Flagged only after the attack was over, so <b class="red">every record was already taken</b>. ` : "") + `Caught on <b>day ${day} of ${tl.days}</b>${at ? ` at ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${f.hours_to_detect != null ? `, ${f.hours_to_detect} h after the first step` : ""}. <b class="red">${fmt(stolen)}</b> of ${fmt(opened)} records taken before that (${pct}%).`;
   } else {
     verdict = `Not detected. <b class="red">All ${fmt(opened)} records</b> stolen${f.mb_out_total ? `, ${f.mb_out_total} MB sent out` : ""}.`;
   }
