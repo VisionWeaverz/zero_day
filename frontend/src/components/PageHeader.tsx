@@ -25,7 +25,7 @@ export function PageHeader({
       <HeroBand>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">
-            {eyebrow ? <div className="mb-2 text-sm font-semibold uppercase tracking-wider text-[var(--muted)]">{eyebrow}</div> : null}
+            {eyebrow ? <div className="mb-2 text-sm font-semibold text-[var(--muted)]">{eyebrow}</div> : null}
             <h1>{title}</h1>
             <p className="mt-2 text-[1.08rem] text-[var(--muted)]">{what}</p>
           </div>

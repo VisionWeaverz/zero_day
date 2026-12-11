@@ -1,15 +1,13 @@
-import { Crosshair, LayoutDashboard, PlayCircle, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { LayoutDashboard, ShieldAlert, ShieldCheck } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import clsx from "clsx";
 
 import { AlertBell } from "@/components/AlertBell";
 
 const links = [
-  { to: "/", label: "Summary", icon: LayoutDashboard },
-  { to: "/alerts", label: "Alerts", icon: ShieldAlert },
-  { to: "/employees", label: "Staff", icon: Users },
-  { to: "/replay", label: "Watch an attack", icon: PlayCircle },
-  { to: "/redteam", label: "Attack test", icon: Crosshair },
+  { to: "/", label: "Today", icon: LayoutDashboard, match: (p: string) => p === "/" },
+  { to: "/cases", label: "Cases", icon: ShieldAlert, match: (p: string) => p.startsWith("/cases") || p.startsWith("/staff") },
+  { to: "/proof", label: "Does it work?", icon: ShieldCheck, match: (p: string) => p.startsWith("/proof") },
 ];
 
 export function AppShell() {
@@ -28,21 +26,20 @@ export function AppShell() {
             </span>
           </NavLink>
           <nav aria-label="Primary" className="flex items-center gap-1 overflow-x-auto">
-            {links.map(({ to, label, icon: Icon }) => (
+            {links.map(({ to, label, icon: Icon, match }) => (
               <NavLink
                 key={to}
                 to={to}
-                end={to === "/"}
                 title={label}
-                className={({ isActive }) =>
+                className={() =>
                   clsx(
-                    "flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[0.95rem] font-semibold transition-colors",
-                    isActive ? "bg-white text-[#0b5cc0]" : "text-[var(--muted)] hover:bg-white/10 hover:text-white",
+                    "flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[1.02rem] font-semibold transition-colors",
+                    match(pathname) ? "bg-white text-[#0b5cc0]" : "text-[var(--muted)] hover:bg-white/10 hover:text-white",
                   )
                 }
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden md:inline">{label}</span>
+                <span className="hidden sm:inline">{label}</span>
               </NavLink>
             ))}
           </nav>

@@ -17,7 +17,7 @@ export function AlertBell() {
     <div className="relative">
       <button
         type="button"
-        aria-label={`${openItems.length} open alerts, ${critical} critical`}
+        aria-label={`${openItems.length} open cases, ${critical} critical`}
         aria-expanded={open}
         className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
         onClick={() => setOpen((v) => !v)}
@@ -31,12 +31,12 @@ export function AlertBell() {
       </button>
       {open ? (
         <div className="panel absolute right-0 z-50 mt-2 w-96 p-3 text-[var(--foreground)] shadow-xl">
-          <div className="mb-2 font-semibold">{openItems.length} open alerts</div>
+          <div className="mb-2 font-semibold">{openItems.length} open cases</div>
           <div className="max-h-96 space-y-1 overflow-y-auto">
             {openItems.slice(0, 8).map((a) => (
               <Link
                 key={a.alert_id}
-                to={`/alerts/${encodeURIComponent(a.alert_id)}`}
+                to={`/cases/${encodeURIComponent(a.alert_id)}`}
                 className="block rounded-lg px-2 py-2 hover:bg-[var(--panel-2)]"
                 onClick={() => setOpen(false)}
               >
@@ -51,8 +51,8 @@ export function AlertBell() {
             ))}
             {!openItems.length ? <p className="muted px-2 text-sm">Nothing open.</p> : null}
           </div>
-          <Link to="/alerts" className="mt-2 block px-2 text-sm font-semibold text-[var(--accent)]" onClick={() => setOpen(false)}>
-            See all alerts →
+          <Link to="/cases" className="mt-2 block px-2 text-sm font-semibold text-[var(--accent)]" onClick={() => setOpen(false)}>
+            See all cases →
           </Link>
         </div>
       ) : null}

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Play, Square } from "lucide-react";
 import { useRef, useState } from "react";
@@ -55,7 +56,7 @@ export function ReplayPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Watch an attack"
+        title="Watch one attack being caught" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>}
         what="Replays a stolen-mailbox attack modelled on the Bank of Baroda case, one action at a time, and shows how the risk score reacts."
         takeaway={
           done

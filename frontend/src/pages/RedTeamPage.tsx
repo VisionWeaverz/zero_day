@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, CheckCircle2, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -56,7 +57,7 @@ export function RedTeamPage() {
   if (!items.length) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Attack test" what={WHAT} takeaway="Waiting for the test attacker to start. Results appear here round by round, every 5 seconds." />
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} takeaway="Waiting for the test attacker to start. Results appear here round by round, every 5 seconds." />
         <WorkGatePanel />
         <AnalystDetails title="How to start the test">
           {runs.data.enabled ? (
@@ -97,7 +98,7 @@ export function RedTeamPage() {
   if (!r || !rounds.length) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Attack test" what={WHAT} actions={picker} takeaway="The test has started. The first round's results appear here in a moment." />
+        <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway="The test has started. The first round's results appear here in a moment." />
         <WorkGatePanel />
       </div>
     );
@@ -117,14 +118,14 @@ export function RedTeamPage() {
       {learns ? "ZeroLeak" : "The old system"} stopped <strong>{n(stopped)}</strong> of them.{" "}
       {rounds.length > 1 ? (
         <>
-          Customer records stolen before an attack was caught{" "}
+          Customer files stolen before an attack was caught{" "}
           {fell ? "fell" : last.records_stolen_before_detection > first.records_stolen_before_detection ? "rose" : "stayed"} from{" "}
           <strong>{n(first.records_stolen_before_detection)}</strong> in round 1 to <strong>{n(last.records_stolen_before_detection)}</strong> in
           round {last.round}.
         </>
       ) : (
         <>
-          <strong>{n(last.records_stolen_before_detection)}</strong> customer records were taken before attacks were caught.
+          <strong>{n(last.records_stolen_before_detection)}</strong> customer files were taken before attacks were caught.
         </>
       )}
       {ai ? (
@@ -138,7 +139,7 @@ export function RedTeamPage() {
 
   return (
     <div className="space-y-7">
-      <PageHeader title="Attack test" what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
+      <PageHeader title="Full attack test results" eyebrow={<Link to="/proof" className="hover:text-white">← Does it work?</Link>} what={WHAT} actions={picker} takeaway={story} tone={fell || allCaught ? "good" : "bad"} />
       <WorkGatePanel />
 
       <section aria-label={`Latest round, round ${last.round}`}>
@@ -158,7 +159,7 @@ export function RedTeamPage() {
             label="Records stolen before we caught it"
             value={n(last.records_stolen_before_detection)}
             hint={<Change from={first.records_stolen_before_detection} to={last.records_stolen_before_detection} show={rounds.length > 1} />}
-            help="Customer records the attacker had already opened when ZeroLeak raised the alarm, added up over all attacks this round."
+            help="Customer files the attacker had already opened when ZeroLeak raised the alarm, added up over all attacks this round."
           />
           <StatTile
             big
@@ -184,14 +185,14 @@ export function RedTeamPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="panel p-5">
-          <h2>Customer records stolen, round by round</h2>
+          <h2>Customer files stolen, round by round</h2>
           <p className="muted mb-3 text-sm">
             {learns ? "Should go down as ZeroLeak learns from what it missed." : "The old system does not learn, so this stays high."}
           </p>
           <LineChart
             labels={rounds.map((x) => `Round ${x.round}`)}
             yMax={Math.ceil((Math.max(100, ...rounds.map((x) => x.records_stolen_before_detection)) * 1.1) / 500) * 500}
-            yTitle="Customer records"
+            yTitle="Customer files"
             series={[
               { label: "Stolen before caught", data: rounds.map((x) => x.records_stolen_before_detection), color: C.red, fill: true },
               { label: "Stolen, never caught", data: rounds.map((x) => x.records_stolen_undetected), color: C.orange, dashed: true },

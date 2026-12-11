@@ -11,49 +11,52 @@ import { PersonCell } from "@/components/PersonCell";
 import { riskColor } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatTile } from "@/components/StatTile";
-import { containEmployee, getAlert, STAGE_LABEL, STAGES } from "@/lib/api";
+import { containEmployee, getAlert, getEmployee, STAGE_LABEL, STAGES } from "@/lib/api";
+import { headline, niceDay, steps, URGENCY, type Step as StoryStep } from "@/lib/story";
 import { ALERT_KIND_LABEL, plainTitle, SEVERITY_HELP } from "@/lib/labels";
 
 export function AlertDetailPage() {
   const { alertId = "" } = useParams();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["alert", alertId], queryFn: () => getAlert(alertId) });
+  const userId = q.data?.alert.user_id;
+  const person = useQuery({ queryKey: ["employee", userId], queryFn: () => getEmployee(userId!), enabled: !!userId && q.data?.alert.kind !== "workgate_hold", retry: false });
   const contain = useMutation({
     mutationFn: () => containEmployee(q.data!.alert.user_id),
     onSuccess: () => qc.invalidateQueries(),
   });
 
   if (q.isLoading) return <p className="muted">Loading…</p>;
-  if (!q.data) return <p className="text-[var(--critical)]">Alert not found.</p>;
+  if (!q.data) return <p className="text-[var(--critical)]">Case not found.</p>;
   const { alert: a, employee, data_at_risk: risk, graph, report, containment } = q.data;
 
   return (
     <div className="space-y-6">
       <HeroBand>
-      <Link to="/alerts" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
-        ← All alerts
+      <Link to="/cases" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
+        ← All cases
       </Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={a.severity} />
-            <span className="muted">
-              {a.day} · {ALERT_KIND_LABEL[a.kind] ?? a.kind}
-            </span>
+            <span className="font-semibold">{containment ? "Handled" : URGENCY[a.severity]}</span>
           </div>
-          <h1 className="mt-2 !text-[1.9rem] leading-tight">{plainTitle(a.title)}</h1>
-          <div className="mt-3">
-            <Link to={`/employees/${a.user_id}`} className="inline-block rounded-lg hover:bg-white/10">
-              <PersonCell p={employee} />
-            </Link>
-          </div>
+          <h1 className="mt-2 !text-[1.75rem] leading-snug">{headline(a, risk, employee)}</h1>
+          {a.kind !== "workgate_hold" ? (
+            <div className="mt-3">
+              <Link to={`/staff/${a.user_id}`} className="inline-block rounded-lg hover:bg-white/10">
+                <PersonCell p={employee} />
+              </Link>
+            </div>
+          ) : null}
         </div>
         <div className="panel flex items-center gap-5 px-5 py-4">
           <div className="text-right">
             <div className="muted flex items-center justify-end gap-1 text-sm font-medium">
-              Risk score
-              <InfoTip text="0 means normal work, 100 means very likely data theft. Built from the checks below and from how different today was from this person's usual behaviour." />
+              How sure we are
+              <InfoTip text="0 means normal work, 100 means very likely data theft. Built from the steps below and from how different this was from the person's usual work." />
             </div>
             <div className="text-5xl font-bold tabular-nums" style={{ color: riskColor(a.score) }}>
               {a.score}
@@ -76,16 +79,23 @@ export function AlertDetailPage() {
       <div role="note" className={`takeaway relative !-mt-12 ${containment ? "takeaway-good" : a.severity === "critical" ? "takeaway-bad" : ""}`}>
         {containment ? (
           <>
-            <strong>Handled: the account is locked.</strong> Finish the steps below, then review what we saw.
+            <strong>Handled: the account is locked,</strong> so nothing more can leave through it. Finish the steps below.
           </>
         ) : (
           <>
-            <strong>{SEVERITY_HELP[a.severity]}</strong> Below: what to do now, then what we saw and why it looks wrong.
+            <strong>{SEVERITY_HELP[a.severity]}</strong> {a.kind === "workgate_hold" ? "No files left the system; this is a record of the attempt." : "Below: what happened, step by step, and what to do."}
           </>
         )}
       </div>
 
-      <section className="panel border-[var(--highlight)]/60 p-5">
+      <div className="grid gap-5 lg:grid-cols-5">
+      <section className="panel p-5 lg:col-span-3">
+        <h2 className="mb-1">What happened</h2>
+        <p className="muted mb-4 text-sm">{a.kind === "low_and_slow" ? "Built up slowly over the last 30 days." : `On ${niceDay(a.day)}, in the order it happened.`}</p>
+        <Timeline items={steps(a, person.data?.recent_events)} />
+      </section>
+
+      <section className="panel p-5 lg:col-span-2">
         <h2 className="mb-3">What you should do</h2>
         <ol className="space-y-3">
           <Step n={1} done={!!containment}>
@@ -114,6 +124,9 @@ export function AlertDetailPage() {
           ) : null}
         </ol>
       </section>
+      </div>
+
+      <AnalystDetails>
 
       <section className="panel p-5">
         <h2 className="mb-1">Which steps of a data theft we saw</h2>
@@ -205,7 +218,6 @@ export function AlertDetailPage() {
         </div>
       </section>
 
-      <AnalystDetails>
         <div>
           <h3 className="mb-2 font-semibold">Draft incident report</h3>
           <pre className="whitespace-pre-wrap rounded-lg bg-[var(--panel-2)] p-3 text-sm">{report.summary}</pre>
@@ -238,10 +250,29 @@ export function AlertDetailPage() {
           </table>
         </div>
         <p className="text-sm">
-          ML anomaly score {a.ml_score} · alert id <span className="mono">{a.alert_id}</span> · techniques {a.mitre.join(", ") || "none"}
+          {plainTitle(a.title)} · {ALERT_KIND_LABEL[a.kind] ?? a.kind} · day {a.day} · ML anomaly score {a.ml_score} · alert id <span className="mono">{a.alert_id}</span> · techniques {a.mitre.join(", ") || "none"}
         </p>
       </AnalystDetails>
     </div>
+  );
+}
+
+function Timeline({ items }: { items: StoryStep[] }) {
+  if (!items.length) return <p className="muted">No single step stood out; the behaviour as a whole was unusual.</p>;
+  return (
+    <ol className="relative space-y-4 border-l-2 border-[var(--border-strong)] pl-6">
+      {items.map((x, i) => (
+        <li key={i} className="relative">
+          <span
+            className="absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-[var(--panel)]"
+            style={{ background: x.bad ? "var(--critical)" : "var(--accent)" }}
+            aria-hidden="true"
+          />
+          {x.time ? <div className="mono text-sm font-semibold text-[var(--muted)]">{x.time}</div> : null}
+          <div className="text-[1.05rem] leading-snug">{x.text}</div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

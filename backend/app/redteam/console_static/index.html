@@ -214,6 +214,35 @@ details.more summary { cursor: pointer; font-size: 0.82rem; font-weight: 700; co
 .think li.now .s { color: #c98a00; }
 .think li.now { font-weight: 700; }
 .lessons { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; }
+/* Presenter view: what a non-technical audience follows in 30 seconds. Setup moves behind "Settings". */
+.pbar { display: none; }
+body.presenter main { grid-template-columns: minmax(0, 1fr); }
+body.presenter aside.panel, body.presenter #process, body.presenter #rounds-box, body.presenter .panel.log,
+body.presenter .kpis .kpi.x, body.presenter #run-sub { display: none !important; }
+body.presenter .pbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 18px 22px; }
+body.presenter .pbar .btn.big { width: auto; min-width: 260px; min-height: 60px; font-size: 1.2rem; }
+body.presenter .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.presenter .kpi .v { font-size: 3.4rem; }
+body.presenter .kpi .l { font-size: 1.05rem; }
+body.presenter #empty .flow { font-size: 1.05rem; }
+.only-presenter { display: none; }
+body.presenter .only-presenter { display: inline; }
+body.presenter .only-setup { display: none; }
+.feed { display: none; }
+body.presenter .feed { display: block; padding: 18px 22px; }
+.feed ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.feed li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; background: var(--panel-2);
+  border-left: 6px solid var(--border-strong); font-size: 1.25rem; line-height: 1.35; animation: feedin .35s ease-out; }
+.feed li .who { flex: none; min-width: 92px; font-size: 0.72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding-top: 6px; color: var(--muted); }
+.feed li.atk { border-left-color: var(--brand); } .feed li.atk .who { color: var(--brand); }
+.feed li.bank { border-left-color: var(--defender); } .feed li.bank .who { color: var(--defender); }
+.feed li.good { border-left-color: var(--ok); background: var(--ok-soft); } .feed li.good .who { color: var(--ok); }
+.feed li.bad { border-left-color: var(--critical); background: var(--critical-soft); } .feed li.bad .who { color: var(--critical); }
+.feed li:not(:first-child) { opacity: .88; font-size: 1.05rem; }
+@keyframes feedin { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .feed li { animation: none; } }
+.viewtoggle { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
+.viewtoggle:hover { background: rgba(255,255,255,.24); }
 footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.82rem; color: var(--muted); }
 </style>
 </head>
@@ -230,6 +259,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
     <div class="band-status">
       <span class="pill" id="pill-llm"><i class="dot" id="dot-llm"></i><span id="txt-llm">AI attacker: checking…</span></span>
       <span class="pill" id="pill-srv"><i class="dot" id="dot-srv"></i><span id="txt-srv">Bank server: not tested</span></span>
+      <button class="viewtoggle" id="btn-view" type="button">Settings</button>
     </div>
   </div>
 </header>
@@ -331,8 +361,15 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
   </aside>
 
   <section class="live" aria-live="polite">
+    <div class="panel pbar">
+      <button class="btn primary big" id="p-launch" type="button">▶ Start the attack</button>
+      <button class="btn stop big hidden" id="p-stop" type="button">■ Stop</button>
+      <div class="muted" style="flex:1;min-width:240px;font-size:1.05rem">An AI plays a criminal inside a made-up bank and tries to steal customer files. ZeroLeak, on the bank's laptop, has to catch it.
+        <a href="#" id="p-settings" style="color:var(--brand);font-weight:700">Change the settings</a></div>
+      <div id="p-msg" style="flex-basis:100%"></div>
+    </div>
     <div class="panel empty" id="empty">
-      <h2>Pick your attacks, then press Launch</h2>
+      <h2><span class="only-setup">Pick your attacks, then press Launch</span><span class="only-presenter" style="font-size:1.5rem">Press “Start the attack”. Here is what will happen:</span></h2>
       <div class="muted">Every attack is played against a synthetic bank on the ZeroLeak server. Only the attack plan goes over the network; the bank sends back its verdict.</div>
       <div class="flow">
         <div><b>1. Plan</b>The AI attacker writes a plan: which account, how it gets in, how many records, how data leaves.</div>
@@ -366,12 +403,13 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
         </ol>
       </div>
       <div class="kpis">
-        <div class="panel kpi"><div class="v" id="k-sent">0</div><div class="l">Attacks sent</div></div>
+        <div class="panel kpi"><div class="v" id="k-sent">0</div><div class="l">Attacks tried</div></div>
         <div class="panel kpi green"><div class="v" id="k-caught">0</div><div class="l">Caught by ZeroLeak</div></div>
-        <div class="panel kpi red"><div class="v" id="k-escaped">0</div><div class="l">Got through</div></div>
-        <div class="panel kpi red"><div class="v" id="k-stolen">0</div><div class="l">Records stolen before detection</div></div>
-        <div class="panel kpi"><div class="v" id="k-mb">0</div><div class="l">MB out before detection</div></div>
+        <div class="panel kpi red x"><div class="v" id="k-escaped">0</div><div class="l">Got through</div></div>
+        <div class="panel kpi red"><div class="v" id="k-stolen">0</div><div class="l">Customer files that got out</div></div>
+        <div class="panel kpi x"><div class="v" id="k-mb">0</div><div class="l">MB out before detection</div></div>
       </div>
+      <div class="panel feed" id="feed"><h2 style="font-size:1.3rem">What is happening, in plain words</h2><ol id="feed-list"></ol></div>
       <div id="rounds-box" style="display:flex;flex-direction:column;gap:18px"></div>
       <div class="panel chart hidden" id="chart-box">
         <div style="display:flex;align-items:baseline;gap:10px"><h2>Records stolen per round</h2><span class="small muted">lower is better for the bank</span></div>
@@ -531,7 +569,7 @@ async function checkServer() {
 
 async function launch() {
   save();
-  $("launch-msg").innerHTML = "";
+  $("launch-msg").innerHTML = ""; $("p-msg").innerHTML = "";
   const body = {
     server: $("server").value, api_key: $("key").value, brain, model: $("model").value, replay: $("replay").value,
     rounds: +$("rounds").value, per_round: +$("per").value, defender, label: $("label").value,
@@ -542,6 +580,7 @@ async function launch() {
     attach(true);
   } catch (e) {
     $("launch-msg").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`;
+    $("p-msg").innerHTML = `<div class="msg bad">${esc(e.message)} Open “Change the settings” to fix it.</div>`;
   }
 }
 
@@ -554,6 +593,7 @@ function resetRun() {
 }
 function setRunning(on) {
   $("btn-launch").classList.toggle("hidden", on); $("btn-stop").classList.toggle("hidden", !on);
+  $("p-launch").classList.toggle("hidden", on); $("p-stop").classList.toggle("hidden", !on);
   document.querySelectorAll("aside input, aside select, aside .seg button").forEach((el) => (el.disabled = on));
 }
 async function attachIfRunning() {
@@ -570,6 +610,24 @@ function attach(fresh) {
     lastSeq = e.seq;
     handle(e);
   };
+}
+function say(who, cls, html) {
+  const li = document.createElement("li");
+  li.className = cls;
+  li.innerHTML = `<span class="who">${esc(who)}</span><span>${html}</span>`;
+  const list = $("feed-list");
+  list.prepend(li);
+  while (list.children.length > 8) list.lastChild.remove();
+}
+const ENTRY_PLAIN = { stolen_session: "with a stolen password, from another city", stolen_session_local: "with a stolen password, from the same city", insider: "as the employee themself" };
+function planSentence(p) {
+  const out = p.exfil_channel === "none" ? "without sending anything out" : p.exfil_channel === "download" ? "and downloads them" : "and emails them out";
+  return `Uses a <b>${esc(roleLabel(p.target_role).toLowerCase())}</b>'s account ${ENTRY_PLAIN[p.entry] || ""}, opens <b>${fmt(p.records_per_day)} customer files a day</b> for ${p.duration_days} day${p.duration_days > 1 ? "s" : ""} ${out}.`;
+}
+function setPresenter(on) {
+  document.body.classList.toggle("presenter", on);
+  $("btn-view").textContent = on ? "Settings" : "Presenter view";
+  try { localStorage.setItem("zl-presenter", on ? "1" : "0"); } catch (_) {}
 }
 function logLine(t, text) {
   const li = document.createElement("li");
@@ -654,6 +712,8 @@ function handle(e) {
       $("run-title").textContent = e.label || "Attack run";
       $("run-sub").textContent = `Run ${e.run_id} · ${e.rounds} round${e.rounds > 1 ? "s" : ""} · attacker: ${e.attacker.backend}${e.attacker.model && e.attacker.backend === "ollama" ? " (" + e.attacker.model + ")" : ""} · defender: ${e.defender === "pipeline" ? "fixed rules (baseline)" : "ZeroLeak learning defender"}`;
       logLine(e.t, `Run ${e.run_id} started. It also shows on the bank's dashboard, Attack test page.`);
+      $("feed-list").innerHTML = "";
+      say("Start", "", `The test begins: <b>${e.rounds} round${e.rounds > 1 ? "s" : ""}</b> of attacks against ${e.defender === "pipeline" ? "the old fixed rules" : "ZeroLeak"}.`);
       break;
     case "round_started": {
       S.current = e.round;
@@ -675,6 +735,9 @@ function handle(e) {
       }
       stateBadge(`Round ${e.round} of ${e.rounds}: ${e.mode === "ollama" ? "attacker thinking" : "planning"}`, "wait", true);
       logLine(e.t, `Round ${e.round}: preparing ${e.plans} attacks`);
+      say("Attacker", "atk", e.lessons
+        ? `Round ${e.round}: the AI attacker studies what got it caught last time (${e.lessons.caught} of ${e.lessons.attacks}) and plans <b>${e.plans} new attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`
+        : `Round ${e.round}: the attacker prepares <b>${e.plans} attack${e.plans > 1 ? "s" : ""}</b><span class="dots"></span>`);
       break;
     }
     case "plan_started": {
@@ -735,6 +798,7 @@ function handle(e) {
       if (e.source === "ollama") c.el.querySelector("[data-body]").insertAdjacentHTML("afterbegin", `<div class="small" style="color:var(--ok);font-weight:700">✓ Thought it through${secs}, plan checked against the limits</div>`);
       proc("check", `${e.index + 1} of ${e.of} plans ready`, { done: e.index + 1 === e.of });
       if (e.index + 1 === e.of) procDetail("write", `${e.of} plan${e.of > 1 ? "s" : ""} written`);
+      say("Attacker", "atk", `Attack ${e.index + 1} planned. ${planSentence(p)}`);
       logLine(e.t, `Round ${e.round} attack ${e.index + 1}: ${p.name} (${roleLabel(p.target_role)}, ${ENTRY_SHORT[p.entry]}, ${p.records_per_day}/day)`);
       break;
     }
@@ -752,6 +816,7 @@ function handle(e) {
       R.el.querySelector("[data-sum]").textContent = `Sent ${e.plans} plans to the bank server…`;
       stateBadge(`Round ${e.round}: ZeroLeak is judging`, "sent", true);
       logLine(e.t, `Round ${e.round}: sent ${e.plans} plans to the bank server`);
+      say("Bank", "bank", `The attacks reach the bank. ZeroLeak checks every login, every customer file opened and every email<span class="dots"></span>`);
       break;
     }
     case "round_result": roundResult(e); break;
@@ -762,7 +827,10 @@ function handle(e) {
       $("launch-msg").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`;
       logLine(e.t, "Error: " + e.message);
       break;
-    case "done": stateBadge("Finished", "caught"); logLine(e.t, "Run finished."); break;
+    case "done":
+      stateBadge("Finished", "caught"); logLine(e.t, "Run finished.");
+      say("Result", S.totals.caught === S.totals.sent ? "good" : "bad", `Finished. ZeroLeak caught <b>${fmt(S.totals.caught)} of ${fmt(S.totals.sent)}</b> attacks. The full results are on the bank's dashboard, under “Does it work?”.`);
+      break;
     case "finished":
       setRunning(false);
       if (es) { es.close(); es = null; }
@@ -798,6 +866,14 @@ function roundResult(e) {
   proc("learn", `${row.detected}/${row.scenarios} caught.` + (row.defender_policy_changes != null ? ` Defender tightened ${row.defender_policy_changes} limit${row.defender_policy_changes === 1 ? "" : "s"}.` : "") + " Attacker studies the results next.", { done: true });
   S.perRound.push({ round: e.round, stolen: row.records_stolen_before_detection, caught: row.detected, n: row.scenarios });
   drawChart();
+  e.scenarios.forEach((sc, i) => {
+    const f = fbById[sc.scenario_id] || {};
+    const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
+    if (f.detected && !(opened > 0 && stolen >= opened)) say("ZeroLeak", "good", `Attack ${i + 1} <b>caught</b>. Only <b>${fmt(stolen)} of ${fmt(opened)}</b> customer files got out before ZeroLeak stopped it.`);
+    else if (f.detected) say("ZeroLeak", "bad", `Attack ${i + 1} caught <b>too late</b>: all ${fmt(opened)} customer files were already taken. ZeroLeak will learn from this.`);
+    else say("ZeroLeak", "bad", `Attack ${i + 1} <b>got through</b>: ${fmt(opened)} customer files taken. ZeroLeak will study it and tighten its checks.`);
+  });
+  say("Result", row.detected === row.scenarios ? "good" : "", `Round ${e.round}: <b>${row.detected} of ${row.scenarios}</b> attacks caught.${row.defender_policy_changes ? ` ZeroLeak tightened ${row.defender_policy_changes} check${row.defender_policy_changes === 1 ? "" : "s"} for next round.` : ""}`);
   logLine(e.t, `Round ${e.round}: ${row.detected}/${row.scenarios} caught, ${row.records_stolen_before_detection} records stolen before detection (${e.seconds}s)`);
   const total = S.info ? S.info.rounds : e.round;
   stateBadge(e.round < total ? `Round ${e.round} done` : "Finishing…", "sent", e.round < total);
@@ -866,6 +942,11 @@ document.querySelectorAll("[data-brain]").forEach((el) => el.addEventListener("c
 document.querySelectorAll("#defender button").forEach((b) => b.addEventListener("click", () => setDefender(b.dataset.v)));
 $("btn-check").addEventListener("click", checkServer);
 $("btn-launch").addEventListener("click", launch);
+$("p-launch").addEventListener("click", launch);
+$("p-stop").addEventListener("click", () => post("/api/stop").catch(() => {}));
+$("btn-view").addEventListener("click", () => setPresenter(!document.body.classList.contains("presenter")));
+$("p-settings").addEventListener("click", (ev) => { ev.preventDefault(); setPresenter(false); });
+setPresenter((() => { try { return localStorage.getItem("zl-presenter") !== "0"; } catch (_) { return true; } })());
 $("btn-stop").addEventListener("click", () => post("/api/stop").catch(() => {}));
 ["rounds", "per", "c-use"].forEach((id) => $(id).addEventListener("input", updateEta));
 $("c-rpd").addEventListener("input", () => ($("c-rpd-v").textContent = fmt($("c-rpd").value)));

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -21,7 +21,7 @@ export function EmployeesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Staff"
+        title="Every staff member" eyebrow={<Link to="/cases" className="hover:text-white">← Cases</Link>}
         what="Everyone ZeroLeak watches, riskiest first. Names stay hidden behind a code name until a high-risk alert, to protect staff privacy."
         takeaway={
           emps.data && !q ? (
@@ -54,7 +54,7 @@ export function EmployeesPage() {
       <DataTable<EmployeeRow>
         rows={rows}
         empty={emps.isLoading ? "Loading…" : "No staff match."}
-        onRowClick={(r) => nav(`/employees/${r.user_id}`)}
+        onRowClick={(r) => nav(`/staff/${r.user_id}`)}
         columns={[
           { key: "p", header: "Person", render: (r) => <PersonCell p={r} /> },
           { key: "sev", header: "Worst alert", render: (r) => <SeverityBadge severity={r.max_severity} /> },

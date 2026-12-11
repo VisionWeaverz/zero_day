@@ -34,7 +34,7 @@ export function EmployeeDetailPage() {
   return (
     <div className="space-y-6">
       <HeroBand>
-      <Link to="/employees" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
+      <Link to="/staff" className="text-sm font-semibold text-[var(--muted)] hover:text-white">
         ← All staff
       </Link>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -60,7 +60,7 @@ export function EmployeeDetailPage() {
         {d.max_severity ? (
           <>
             <strong>{SEVERITY_HELP[d.max_severity]}</strong> {d.alerts.length} {d.alerts.length === 1 ? "alert" : "alerts"} in 30 days;{" "}
-            {atRisk.toLocaleString()} customer records opened without a work reason.
+            {atRisk.toLocaleString()} customer files opened without a work reason.
           </>
         ) : (
           <>No alerts. This person's activity looks like normal work.</>
@@ -79,7 +79,7 @@ export function EmployeeDetailPage() {
           label="Trap records opened"
           value={risk.canary_hits ?? 0}
           tone={risk.canary_hits ? "var(--critical)" : undefined}
-          help="Fake customer records nobody should ever open. Opening one is a strong sign of snooping."
+          help="Fake customer files nobody should ever open. Opening one is a strong sign of snooping."
         />
       </div>
 
@@ -111,7 +111,7 @@ export function EmployeeDetailPage() {
         <DataTable<Alert>
           rows={d.alerts}
           empty="No alerts for this person."
-          onRowClick={(a) => nav(`/alerts/${encodeURIComponent(a.alert_id)}`)}
+          onRowClick={(a) => nav(`/cases/${encodeURIComponent(a.alert_id)}`)}
           columns={[
             { key: "s", header: "Level", render: (a) => <SeverityBadge severity={a.severity} /> },
             { key: "t", header: "What happened", render: (a) => <span className="font-medium">{plainTitle(a.title)}</span> },
