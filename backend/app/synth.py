@@ -186,6 +186,36 @@ def _slow_leak_events(e, day: date, rng, others: np.ndarray) -> list[dict]:
     return out
 
 
+def snooping_teller_events(e, day: date, rng, others: np.ndarray, n: int = 750) -> list[dict]:
+    """A teller browses hundreds of customers from other branches in one evening, then pulls a report.
+    One stage only (collection): strong, but not a theft in progress, so it lands at High, not Critical."""
+    uid, dev, city = e.user_id, e.usual_device, e.home_city
+    out = [_ev(_at(day, 18.2), uid, "logon", dev, city, detail="logon after the branch closed")]
+    picks = rng.choice(others, size=n, replace=False)
+    out += [_ev(_at(day, 18.3 + 2.2 * i / n), uid, "record_access", dev, city, customer_id=str(c), records=1)
+            for i, c in enumerate(picks)]
+    out.append(_ev(_at(day, 20.6), uid, "file_download", dev, city, bytes=9_500_000,
+                   detail="customer contact report download"))
+    return out
+
+
+def leaving_officer_events(e, day: date, rng, others: np.ndarray, portfolio: np.ndarray) -> list[dict]:
+    """A loan officer who has resigned zips client details and mails them to a personal address.
+    Collection, staging and sending out on one day, but small (about 8 MB): High, not Critical."""
+    uid, dev, city = e.user_id, e.usual_device, e.home_city
+    drop = "my.clients.2026@gmail.com"
+    picks = list(rng.choice(others, size=220, replace=False)) + list(portfolio[:40])
+    out = [_ev(_at(day, 16 + 1.2 * i / len(picks)), uid, "record_access", dev, city, customer_id=str(c), records=1)
+           for i, c in enumerate(picks)]
+    out += [
+        _ev(_at(day, 17.3), uid, "archive_create", dev, city, attachment="my_clients.zip",
+            bytes=8_200_000, detail="zip of client contact sheet"),
+        _ev(_at(day, 17.4), uid, "email_send", dev, city, external=True, recipient=drop,
+            attachment="my_clients.zip", bytes=8_200_000),
+    ]
+    return out
+
+
 def generate(seed: int = config.SEED, n_employees: int = config.N_EMPLOYEES,
              n_days: int = config.N_DAYS, end: date = config.END_DATE) -> Dataset:
     rng = np.random.default_rng(seed)
@@ -212,10 +242,23 @@ def generate(seed: int = config.SEED, n_employees: int = config.N_EMPLOYEES,
     canary = cust[cust.canary].customer_id.iloc[0]
     events += bob_attack_events(bob, end, rng, others, canary)
 
+    # Two High-level cases (separate random stream, so the scenarios above stay exactly as they were).
+    rng2 = np.random.default_rng(seed + 1)
+    tellers = emp[emp.role == "teller"]
+    snoop = tellers.iloc[min(2, len(tellers) - 1)]
+    # A loan officer (not the planted takeover victim, not the first officer used in the employee demo).
+    los = emp[(emp.role == "loan_officer") & ~emp.user_id.isin([bob.user_id, emp.user_id.iloc[0]])]
+    leaver = los.iloc[min(2, len(los) - 1)]
+    snoop_port = portfolios.get(snoop.user_id, np.array([]))
+    events += snooping_teller_events(snoop, end - timedelta(days=2), rng2, np.setdiff1d(real_ids, snoop_port))
+    leaver_port = portfolios.get(leaver.user_id, np.array([]))
+    events += leaving_officer_events(leaver, end - timedelta(days=4), rng2, np.setdiff1d(real_ids, leaver_port), leaver_port)
+
     ev = pd.DataFrame(events, columns=EVENT_COLUMNS).sort_values("ts").reset_index(drop=True)
     ev["event_id"] = np.arange(len(ev))
     data = Dataset(emp, cust, rel, ev, start, end,
-                   {"bob_mailbox_takeover": bob.user_id, "low_and_slow": slow.user_id})
+                   {"bob_mailbox_takeover": bob.user_id, "low_and_slow": slow.user_id,
+                    "snooping_teller": snoop.user_id, "leaving_officer": leaver.user_id})
     from app import bank_data  # real Kaggle customers when SENTRA_BANK_CSV is set
 
     return bank_data.apply(data, seed)

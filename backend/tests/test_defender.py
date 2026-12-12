@@ -156,7 +156,7 @@ def test_llm_tuner_proposals_are_validated(world, stub):
 def test_investigator_sees_structured_fields_only_and_falls_back(world, stub):
     llm = DefenderLLM(mode="auto", url=stub, model="granite4", timeout=10)
     d = LearningDefender(llm=llm)
-    d.policy = d.policy.copy(alert_points=80, watch_points=25)  # push cases into the grey zone
+    d.policy = d.policy.copy(alert_points=90, watch_points=25)  # push cases into the grey zone
     sc = gap_round(world, 1)
     _StubOllama.replies = [json.dumps({"verdict": "escalate", "action": "freeze_downloads",
                                        "reasons": ["outbound_30d", "made_up"]})]  # then junk

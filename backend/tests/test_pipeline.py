@@ -42,3 +42,11 @@ def test_data_at_risk_counts_unlinked_records(state):
     row = state.at_risk.set_index("user_id").loc[bob]
     assert row.records_at_risk >= 1200
     assert row.canary_hits >= 1
+
+
+def test_two_planted_high_cases_stay_high(state):
+    """A snooping teller and a leaving loan officer: serious, but below the critical cases."""
+    sev = state.alerts.groupby("user_id").severity.first()
+    for key in ("snooping_teller", "leaving_officer"):
+        assert sev[state.data.scenarios[key]] == "high", key
+    assert sev[state.data.scenarios["bob_mailbox_takeover"]] == "critical"
