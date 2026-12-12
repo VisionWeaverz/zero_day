@@ -23,7 +23,7 @@ from app.redteam.contract import Feedback, Scenario, grade
 from app.redteam.defender import Defender, PipelineDefender, alerting_users, score
 from app.redteam.plan import World
 
-log = logging.getLogger("zeroleak.redteam")
+log = logging.getLogger("sentra.redteam")
 
 
 @dataclass

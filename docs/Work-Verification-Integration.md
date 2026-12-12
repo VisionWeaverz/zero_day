@@ -1,4 +1,4 @@
-# Work verification on the current ZeroLeak stack
+# Work verification on the current Sentra stack
 
 ## Feasibility decision
 

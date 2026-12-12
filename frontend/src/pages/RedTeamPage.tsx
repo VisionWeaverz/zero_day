@@ -18,7 +18,7 @@ const n = (v: number) => v.toLocaleString();
 const sum = (rs: RedTeamRound[], f: (r: RedTeamRound) => number) => rs.reduce((a, r) => a + f(r), 0);
 const fmt = (v: number | undefined) => (v == null ? "–" : Number.isInteger(v) ? v.toLocaleString() : String(Number(v.toFixed(2))));
 
-const WHAT = "An AI plays a criminal and tries to steal customer files from a made-up bank. ZeroLeak tries to stop it, and learns after every round. No real data.";
+const WHAT = "An AI plays a criminal and tries to steal customer files from a made-up bank. Sentra tries to stop it, and learns after every round. No real data.";
 
 const AI_HELP =
   "Simple rules check every action, all the time, at almost no cost. The AI is only asked to look closer when a rule is tripped. " +
@@ -53,7 +53,7 @@ export function RedTeamPage() {
   });
 
   if (runs.isLoading) return <p className="muted">Loading…</p>;
-  if (runs.error || !runs.data) return <p className="text-[var(--critical)]">Cannot reach the ZeroLeak server: {String(runs.error)}</p>;
+  if (runs.error || !runs.data) return <p className="text-[var(--critical)]">Cannot reach the Sentra server: {String(runs.error)}</p>;
 
   if (!items.length) {
     return (
@@ -125,7 +125,7 @@ export function RedTeamPage() {
     ) : (
     <>
       The test attacker tried <strong>{n(tried)} attacks</strong> over {rounds.length} {rounds.length === 1 ? "round" : "rounds"}.{" "}
-      {learns ? "ZeroLeak" : "The old system"} stopped <strong>{n(stopped)}</strong> of them.{" "}
+      {learns ? "Sentra" : "The old system"} stopped <strong>{n(stopped)}</strong> of them.{" "}
       {rounds.length > 1 ? (
         <>
           Customer files stolen before an attack was caught{" "}
@@ -173,7 +173,7 @@ export function RedTeamPage() {
         <AnalystDetails title="Try the work check: files without approved work are blocked">
           <WorkGatePanel />
         </AnalystDetails>
-        <p className="muted text-sm">Switch to Analyst view (top right) for every round, every attack and what ZeroLeak changed.</p>
+        <p className="muted text-sm">Switch to Analyst view (top right) for every round, every attack and what Sentra changed.</p>
       </div>
     );
 
@@ -199,7 +199,7 @@ export function RedTeamPage() {
             label="Records stolen before we caught it"
             value={n(last.records_stolen_before_detection)}
             hint={<Change from={first.records_stolen_before_detection} to={last.records_stolen_before_detection} show={rounds.length > 1} />}
-            help="Customer files the attacker had already opened when ZeroLeak raised the alarm, added up over all attacks this round."
+            help="Customer files the attacker had already opened when Sentra raised the alarm, added up over all attacks this round."
           />
           <StatTile
             big
@@ -207,7 +207,7 @@ export function RedTeamPage() {
             value={n(last.records_stolen_undetected)}
             tone={last.records_stolen_undetected ? "var(--critical)" : "var(--ok)"}
             hint={<Change from={first.records_stolen_undetected} to={last.records_stolen_undetected} show={rounds.length > 1} />}
-            help="Records taken by attacks that ZeroLeak never noticed. This is the number that matters most."
+            help="Records taken by attacks that Sentra never noticed. This is the number that matters most."
           />
           <StatTile
             big
@@ -227,7 +227,7 @@ export function RedTeamPage() {
         <section className="panel p-5">
           <h2>Customer files stolen, round by round</h2>
           <p className="muted mb-3 text-sm">
-            {learns ? "Should go down as ZeroLeak learns from what it missed." : "The old system does not learn, so this stays high."}
+            {learns ? "Should go down as Sentra learns from what it missed." : "The old system does not learn, so this stays high."}
           </p>
           <LineChart
             labels={rounds.map((x) => `Round ${x.round}`)}
@@ -259,7 +259,7 @@ export function RedTeamPage() {
 
       <section className="panel p-5">
         <h2>Attacks that got through</h2>
-        <p className="muted mb-3 text-sm">The biggest ones first. ZeroLeak studies these after each round.</p>
+        <p className="muted mb-3 text-sm">The biggest ones first. Sentra studies these after each round.</p>
         {r.escaped?.length ? (
           <div className="overflow-x-auto">
             <table className="table">
@@ -398,7 +398,7 @@ function AttackTable({ attacks }: { attacks: RedTeamAttack[] }) {
   return (
     <section className="panel p-5">
       <h2 className="mb-1">Every attack</h2>
-      <p className="muted mb-3 text-sm">The plan the AI attacker wrote, whether ZeroLeak caught it, at which step, and what had leaked by then.</p>
+      <p className="muted mb-3 text-sm">The plan the AI attacker wrote, whether Sentra caught it, at which step, and what had leaked by then.</p>
       <div className="overflow-x-auto">
         <table className="table text-sm">
           <thead>
@@ -481,7 +481,7 @@ function Comparison({ current, other }: { current: RedTeamRun; other: RedTeamRun
   const rows = [stat(learning), stat(old)];
   return (
     <section className="panel p-5">
-      <h2>ZeroLeak compared with the old system</h2>
+      <h2>Sentra compared with the old system</h2>
       <p className="muted mb-3 text-sm">The same kind of test attacker, run against each one.</p>
       <div className="overflow-x-auto">
         <table className="table table-compare">
@@ -535,7 +535,7 @@ function WhatItLearned({ ds }: { ds: DefenderState }) {
   return (
     <section className="panel p-5">
       <h2 className="flex items-center gap-2">
-        <Sparkles className="h-5 w-5 text-[var(--highlight)]" aria-hidden="true" /> What ZeroLeak learned
+        <Sparkles className="h-5 w-5 text-[var(--highlight)]" aria-hidden="true" /> What Sentra learned
       </h2>
       <p className="muted mb-4 text-sm">
         After each round it looked at the attacks it missed and tightened {tightened === 1 ? "1 check" : `${tightened} checks`} in total. Each change
@@ -568,7 +568,7 @@ function WhatItLearned({ ds }: { ds: DefenderState }) {
         <p className="mt-4 flex items-center gap-1 text-sm">
           False alarms on normal staff now: <strong>{lastFp.fp_live ?? lastFp.fp_holdout}</strong>
           {lastFp.fp_budget != null ? <span className="muted"> (allowed: up to {lastFp.fp_budget} on the test group)</span> : null}
-          <InfoTip text="A false alarm is an innocent employee flagged as a thief. ZeroLeak tests every change on a separate group of normal staff and throws the change away if it causes too many." />
+          <InfoTip text="A false alarm is an innocent employee flagged as a thief. Sentra tests every change on a separate group of normal staff and throws the change away if it causes too many." />
         </p>
       ) : null}
     </section>

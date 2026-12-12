@@ -1,6 +1,6 @@
-# ZeroLeak database and sign-in
+# Sentra database and sign-in
 
-ZeroLeak keeps its data in PostgreSQL 16 when `DATABASE_URL` is set. Without it, everything stays in memory, and account locks go to `backend/runs/account_locks.json`.
+Sentra keeps its data in PostgreSQL 16 when `DATABASE_URL` is set. Without it, everything stays in memory, and account locks go to `backend/runs/account_locks.json`.
 
 ## Run Postgres locally (Podman or Docker)
 

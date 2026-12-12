@@ -61,9 +61,9 @@ export function ReplayPage() {
         takeaway={
           done
             ? done.contained
-              ? "ZeroLeak locked the account before the customer data left the bank."
+              ? "Sentra locked the account before the customer data left the bank."
               : "Replay finished."
-            : "Press Start. Watch the score stay low during normal work, then climb as the attacker acts, until ZeroLeak locks the account."
+            : "Press Start. Watch the score stay low during normal work, then climb as the attacker acts, until Sentra locks the account."
         }
         tone={done?.contained ? "good" : "neutral"}
         actions={running ? (

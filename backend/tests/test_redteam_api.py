@@ -48,7 +48,7 @@ def test_remote_attacker_runs_rounds_over_the_api(client, monkeypatch, tmp_path)
     assert "attacks" not in runs[0]
     assert (tmp_path / runs[0]["run_id"] / "metrics.json").exists()
     # The learning defender is the default: its limits and change log reach the dashboard.
-    assert run["defender_kind"] == "learning" and run["defender"] == "zeroleak-learning-defender"
+    assert run["defender_kind"] == "learning" and run["defender"] == "sentra-learning-defender"
     assert [x["learning"]["round"] for x in run["learning"]] == [1, 2]
     assert run["defender_state"]["policy"] and "defender_policy_changes" in run["rounds"][0]
 

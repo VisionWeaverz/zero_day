@@ -1,4 +1,4 @@
-# ZeroLeak: docker compose up --build, then open http://localhost:5173
+# Sentra: docker compose up --build, then open http://localhost:5173
 services:
   postgres:
     image: postgres:16-alpine
@@ -29,6 +29,9 @@ services:
       # Shared key for the remote attacker LLM (red team). Empty = red-team API off.
       REDTEAM_API_KEY: ${REDTEAM_API_KEY:-}
       REDTEAM_DEFENDER: ${REDTEAM_DEFENDER:-}
+      # Sign-in: demo logins are created from this password on first start (see docs/DATABASE.md).
+      ZEROLEAK_DEMO_PASSWORD: ${ZEROLEAK_DEMO_PASSWORD:-}
+      ZEROLEAK_AUTH_SECRET: ${ZEROLEAK_AUTH_SECRET:-}
       # Defender LLM (investigator + rule tuner): Ollama on the host. auto = use it if it answers.
       DEFENDER_LLM: ${DEFENDER_LLM:-auto}
       DEFENDER_OLLAMA_URL: ${DEFENDER_OLLAMA_URL:-http://host.docker.internal:11434}

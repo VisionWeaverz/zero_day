@@ -233,7 +233,7 @@ EVENT_SCHEMA: dict[str, Any] = {
 
 SCENARIO_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "ZeroLeak red-team scenario",
+    "title": "Sentra red-team scenario",
     "type": "object",
     "required": ["contract_version", "scenario_id", "round", "target", "plan", "window", "events"],
     "properties": {
@@ -251,7 +251,7 @@ SCENARIO_SCHEMA: dict[str, Any] = {
 
 FEEDBACK_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "ZeroLeak defender feedback",
+    "title": "Sentra defender feedback",
     "type": "object",
     "required": ["scenario_id", "detected"],
     "properties": {

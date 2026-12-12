@@ -16,7 +16,7 @@ from app.features import tag_events, user_day_features
 from app.risk import build_alerts, data_at_risk, score_days
 from app.synth import Dataset, generate
 
-log = logging.getLogger("zeroleak.pipeline")
+log = logging.getLogger("sentra.pipeline")
 
 
 @dataclass

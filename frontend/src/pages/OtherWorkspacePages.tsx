@@ -30,10 +30,10 @@ export function EventSearchPage() {
 export function AssetsPage() {
   return (
     <div>
-      <WsHead title="Assets" what="Systems and data stores that ZeroLeak watches." />
+      <WsHead title="Assets" what="Systems and data stores that Sentra watches." />
       <Unavailable
         title="No asset inventory yet"
-        reason="ZeroLeak watches staff activity, not a list of systems. An asset view needs an inventory the server can provide, so nothing is shown here."
+        reason="Sentra watches staff activity, not a list of systems. An asset view needs an inventory the server can provide, so nothing is shown here."
       />
     </div>
   );

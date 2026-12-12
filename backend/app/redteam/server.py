@@ -1,4 +1,4 @@
-"""Red-team API on the main ZeroLeak backend. The defender lives here; the attacker can be anywhere.
+"""Red-team API on the main Sentra backend. The defender lives here; the attacker can be anywhere.
 
 A remote attacker (``python -m app.redteam remote --server ... --api-key ...`` on another laptop)
 sends plans, or full scenarios, for one round. The backend compiles plans against its own
@@ -8,7 +8,7 @@ Write endpoints need the shared key in ``X-API-Key`` (or ``Authorization: Bearer
 ``REDTEAM_API_KEY`` unset they are switched off. Read endpoints feed the dashboard's Red team page
 and, like the rest of the dashboard API, need no key.
 
-Defender: ZeroLeak's learning defender (app.defender) by default. A run may ask for
+Defender: Sentra's learning defender (app.defender) by default. A run may ask for
 ``"defender": "pipeline"`` to play against the fixed framework pipeline instead (the baseline).
 Set ``REDTEAM_DEFENDER=package.module:ClassName`` to replace the default with another class
 (it must implement app.redteam.defender.Defender). A defender with ``start_run()`` is reset at the
@@ -37,7 +37,7 @@ from app.redteam.contract import CONTRACT_VERSION, Scenario, timeline
 from app.redteam.defender import PipelineDefender
 from app.redteam.plan import compile_plan, validate_plan
 
-log = logging.getLogger("zeroleak.redteam.api")
+log = logging.getLogger("sentra.redteam.api")
 router = APIRouter(prefix="/redteam", tags=["red team"])
 
 MAX_PLANS_PER_ROUND = 20

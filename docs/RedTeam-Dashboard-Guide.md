@@ -1,6 +1,6 @@
-# ZeroLeak Red team dashboard: a guide for the team
+# Sentra Red team dashboard: a guide for the team
 
-This guide covers the **Red team** page of the ZeroLeak dashboard (`/redteam`). It goes through
+This guide covers the **Red team** page of the Sentra dashboard (`/redteam`). It goes through
 every tile, chart, table and selector, explains how each number is calculated in the code, and
 shows what happens end to end when the attacker LLM plays a round against the defender.
 
@@ -31,13 +31,13 @@ on the page**.
 
 ## 1. What the page is for
 
-ZeroLeak watches bank staff accounts for data theft, using **metadata only** (who opened which
+Sentra watches bank staff accounts for data theft, using **metadata only** (who opened which
 kind of record, when, from where, and whether a work link explains it). To prove it works and to
 make it better, we built a **red-team exercise**:
 
 - An **attacker LLM** (IBM Granite 4 running locally in Ollama) sits on a **separate laptop**. It
   plans data-theft attacks against a synthetic bank.
-- The **defender** (ZeroLeak's learning defender) runs on the main "bank" laptop. It judges each
+- The **defender** (Sentra's learning defender) runs on the main "bank" laptop. It judges each
   attack, using cheap rules first and AI only when needed.
 - After each round **both sides adapt**. The attacker sees which attacks were caught and which
   rules gave it away. The defender tightens its limits based on the attacks it missed, but only
@@ -329,7 +329,7 @@ What makes this safe:
 - **Run selector** (dropdown, top right). One entry per run, newest first. Each entry reads:
   `label · attacker model (or backend) · vs defender kind · N rounds`, for example
   `heuristic vs learning defender · rules-v1 · vs learning · 6 rounds`.
-  - `vs learning` = ZeroLeak's learning defender (default).
+  - `vs learning` = Sentra's learning defender (default).
   - `vs pipeline` = the old framework pipeline that never learns, our **baseline**.
   - The newest run is selected automatically when the page opens.
   - **Demo use:** switch to the "vs old pipeline" run to show the baseline (DEMO.md step 6).
@@ -539,7 +539,7 @@ Lower = stricter. Floor = the strictest a value may ever get.
 | Hold-out bank | A second synthetic bank (seed + 1000) of normal staff, used only to test for false alarms |
 | Detection kind | `canary`, `attack_chain` (3+ stages), `rules+tier1`, or `investigator` |
 | Pseudonymous account | `user-xxxxxx` ids. No real names anywhere |
-| Baseline / pipeline | The first ZeroLeak detection pipeline. Daily batch, never learns |
+| Baseline / pipeline | The first Sentra detection pipeline. Daily batch, never learns |
 
 ### Useful settings (environment variables on laptop A)
 

@@ -1,4 +1,4 @@
-"""Remote attacker: runs the attacker LLM on this device, the defender on the ZeroLeak server.
+"""Remote attacker: runs the attacker LLM on this device, the defender on the Sentra server.
 
   python -m app.redteam remote --server http://192.168.1.20:8000 --api-key $REDTEAM_API_KEY
 
@@ -23,7 +23,7 @@ from app.redteam.attacker import Attacker, History
 from app.redteam.contract import Feedback, Scenario
 from app.redteam.plan import validate_plan
 
-log = logging.getLogger("zeroleak.redteam")
+log = logging.getLogger("sentra.redteam")
 
 
 class RemoteWorld:

@@ -14,7 +14,7 @@ from app import config
 if TYPE_CHECKING:
     from app.pipeline import State
 
-log = logging.getLogger("zeroleak.store")
+log = logging.getLogger("sentra.store")
 
 
 def save(state: "State") -> bool:

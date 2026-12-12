@@ -44,7 +44,7 @@ export function SignInPage() {
           </h1>
           <p>Spot unusual access, investigate it, and respond from one workspace.</p>
         </div>
-        <span className="ws-login-foot">ZEROLEAK / BANK SECURITY</span>
+        <span className="ws-login-foot">SENTRA / BANK SECURITY</span>
       </section>
       <main className="ws-login-main">
         <div className="ws-login-form">

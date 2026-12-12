@@ -34,7 +34,7 @@ export function CaseQueue({ items, risk }: { items: Alert[]; risk: Map<string, D
     const body = rows.map((a) => [a.alert_id, a.severity, a.kind, a.user_id, a.role, a.branch, a.day, a.score, a.status, a.stages.join("|"), a.mitre.join("|"), a.rules.map((r) => r.rule_id).join("|")]);
     const csv = [head, ...body].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    Object.assign(document.createElement("a"), { href: url, download: "zeroleak-cases.csv" }).click();
+    Object.assign(document.createElement("a"), { href: url, download: "sentra-cases.csv" }).click();
     URL.revokeObjectURL(url);
   };
 

@@ -53,11 +53,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("run", help="full loop on this machine (defender: learning by default)")
     common(p)
     p.add_argument("--defender", default="learning", choices=["learning", "pipeline"],
-                   help="learning = ZeroLeak's learning defender; pipeline = fixed framework baseline")
+                   help="learning = Sentra's learning defender; pipeline = fixed framework baseline")
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--out", default="runs/redteam")
 
-    p = sub.add_parser("remote", help="attacker here, defender on the ZeroLeak server over the network")
+    p = sub.add_parser("remote", help="attacker here, defender on the Sentra server over the network")
     common(p)
     p.add_argument("--server", required=True, help="e.g. http://192.168.1.20:8000")
     p.add_argument("--api-key", default=os.getenv("REDTEAM_API_KEY", ""),

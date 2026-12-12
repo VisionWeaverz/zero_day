@@ -23,7 +23,7 @@ export function QueryState({ q, children }: { q: { isLoading: boolean; error: un
   if (!q.data)
     return (
       <p role="alert" className="panel p-5 text-[var(--critical)]">
-        Cannot reach the ZeroLeak server. {q.error ? String(q.error) : ""}
+        Cannot reach the Sentra server. {q.error ? String(q.error) : ""}
       </p>
     );
   return (
@@ -245,7 +245,7 @@ export function EscalationsPage() {
       <WsHead title="Escalations" what="Decisions the security team asks a manager to make." />
       <Unavailable
         title="Escalation decisions are not saved by the server yet"
-        reason="Approving or returning a case needs a decision record kept on the server, with who decided and when. ZeroLeak does not store decisions yet, and an open alert is not the same as an escalation, so this screen stays empty instead of showing browser-only data."
+        reason="Approving or returning a case needs a decision record kept on the server, with who decided and when. Sentra does not store decisions yet, and an open alert is not the same as an escalation, so this screen stays empty instead of showing browser-only data."
       >
         <Link to="/cases" className="btn btn-primary">
           See open cases

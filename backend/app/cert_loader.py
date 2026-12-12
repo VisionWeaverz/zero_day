@@ -1,4 +1,4 @@
-"""Load CMU CERT Insider Threat r4.2 CSVs into ZeroLeak's unified event schema.
+"""Load CMU CERT Insider Threat r4.2 CSVs into Sentra's unified event schema.
 
 Download r4.2 from the CMU KiltHub page, unzip, and set CERT_DIR to the folder holding
 logon.csv, email.csv, file.csv and device.csv. CERT has no bank customers, so the

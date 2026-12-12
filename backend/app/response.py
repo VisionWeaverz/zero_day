@@ -38,7 +38,7 @@ def incident_report(alert: dict, employee: dict, at_risk: dict) -> dict:
     """Template report. The deck mentions an IBM Granite summary; plug it in here later."""
     detected = datetime.now(timezone.utc)
     lines = [
-        f"ZeroLeak detected a {alert['severity']} {alert['kind'].replace('_', ' ')} on {alert['day']} "
+        f"Sentra detected a {alert['severity']} {alert['kind'].replace('_', ' ')} on {alert['day']} "
         f"for {employee['pseudonym']} ({employee['role'].replace('_', ' ')}, {employee['branch']} branch).",
         f"Risk score {alert['score']}/100. Stages seen: "
         + (", ".join(STAGE_LABEL[s] for s in alert["stages"]) or "none") + ".",

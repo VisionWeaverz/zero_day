@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ZeroLeak red-team scenario",
+  "title": "Sentra red-team scenario",
   "type": "object",
   "required": [
     "contract_version",

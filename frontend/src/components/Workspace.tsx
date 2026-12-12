@@ -34,10 +34,10 @@ export function Brand() {
   return (
     <span className="ws-brand">
       <span className="ws-mark" aria-hidden="true">
-        Z
+        S
       </span>
       <span>
-        ZeroLeak<small>Bank security workspace</small>
+        Sentra<small>Bank security workspace</small>
       </span>
     </span>
   );
@@ -65,7 +65,7 @@ export function WorkspaceShell() {
   return (
     <div className="ws-shell">
       <aside className="ws-rail">
-        <Link to={HOME[session.role]} aria-label="ZeroLeak home">
+        <Link to={HOME[session.role]} aria-label="Sentra home">
           <Brand />
         </Link>
         <nav aria-label="Workspace">
@@ -111,8 +111,8 @@ export function WorkspaceShell() {
           <Outlet />
         </main>
         <footer className="ws-footer">
-          <span>ZeroLeak</span>
-          <span>All staff and customers are made up. Account locks are simulated.</span>
+          <span>Sentra</span>
+          <span>All staff and customers are made up. Locks are saved; the IT actions behind them are simulated.</span>
         </footer>
       </div>
       <DecisionChart dialogRef={chart} />

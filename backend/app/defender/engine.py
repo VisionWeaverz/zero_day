@@ -1,4 +1,4 @@
-"""ZeroLeak's learning defender: rules first, AI on trigger, learns from the attacks it missed.
+"""Sentra's learning defender: rules first, AI on trigger, learns from the attacks it missed.
 
 Per round (``evaluate``):
   Tier 0  streaming rules on every event of every account (no AI).
@@ -37,7 +37,7 @@ from app.defender.policy import BOUNDS, DEFAULT, DESCRIPTIONS, MAX_STEP, Policy,
 from app.redteam.contract import Feedback, Scenario
 from app.synth import generate, pseudonym
 
-log = logging.getLogger("zeroleak.defender")
+log = logging.getLogger("sentra.defender")
 
 MISS_BUDGET = int(os.getenv("DEFENDER_MISS_BUDGET", "100"))  # records; more than this is a miss
 FP_BUDGET = int(os.getenv("DEFENDER_FP_BUDGET", "1"))  # false-alarm accounts allowed above the defaults
@@ -48,7 +48,7 @@ HOLDOUT_SEED_OFFSET = 1000
 
 ACTIONS = ["recheck_mfa", "freeze_downloads", "end_session", "none"]
 
-INVESTIGATOR_PROMPT = """You are the Tier 2 investigator in ZeroLeak, a bank's insider-threat system.
+INVESTIGATOR_PROMPT = """You are the Tier 2 investigator in Sentra, a bank's insider-threat system.
 You get ONE case as structured fields (counts, rule ids, scores; no names, no document text).
 The rules put it in the grey zone: suspicious, but below the automatic alert line.
 Decide: "escalate" (raise an alert now) or "monitor". Pick one reversible action:
@@ -56,7 +56,7 @@ recheck_mfa, freeze_downloads, end_session, or none. Name up to 3 rule ids that 
 Escalate when the signals form a story of theft (collection plus staging/exfiltration, or reads
 the account cannot explain plus data leaving). Monitor a lone oddity. Answer with JSON only."""
 
-TUNER_PROMPT = """You tune detection limits for ZeroLeak, a bank's insider-threat system, after a
+TUNER_PROMPT = """You tune detection limits for Sentra, a bank's insider-threat system, after a
 red-team round. You see the current limits (with hard bounds) and, for each attack the defender
 MISSED, the value each limit would need to have fired in time ("needed"). Lower = stricter.
 Propose at most 4 changes that would catch the most misses. Prefer limits that several misses
@@ -86,7 +86,7 @@ def responder_action(risk: float) -> str:
 
 
 class LearningDefender:
-    name = "zeroleak-learning-defender"
+    name = "sentra-learning-defender"
 
     def __init__(self, seed: int = config.SEED, llm: DefenderLLM | None = None,
                  holdout_seed: int | None = None):

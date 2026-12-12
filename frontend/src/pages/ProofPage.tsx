@@ -11,7 +11,7 @@ import { useViewMode } from "@/lib/viewMode";
 
 const n = (v: number) => v.toLocaleString();
 
-const WHAT = "An AI plays a criminal in a made-up bank and keeps trying to steal customer files. ZeroLeak has to catch it. No real data.";
+const WHAT = "An AI plays a criminal in a made-up bank and keeps trying to steal customer files. Sentra has to catch it. No real data.";
 
 function newest(items: RedTeamRun[], kind: "learning" | "pipeline") {
   return items
@@ -29,7 +29,7 @@ function totals(r: RedTeamRun) {
   };
 }
 
-/** The 30-second story for the jury: the attacker tried, ZeroLeak stopped it, and got better. */
+/** The 30-second story for the jury: the attacker tried, Sentra stopped it, and got better. */
 export function ProofPage() {
   const runs = useQuery({ queryKey: ["redteam-runs"], queryFn: getRedTeamRuns, refetchInterval: 5_000 });
   const items = runs.data?.items ?? [];
@@ -71,7 +71,7 @@ export function ProofPage() {
         takeaway={
           <>
             <strong>
-              The AI attacker tried {n(t.tried)} times. ZeroLeak stopped {n(t.stopped)}.
+              The AI attacker tried {n(t.tried)} times. Sentra stopped {n(t.stopped)}.
             </strong>{" "}
             {fell
               ? `Files lost fell from ${n(t.first.records_stolen_before_detection)} to ${n(t.last.records_stolen_before_detection)}.`
@@ -85,7 +85,7 @@ export function ProofPage() {
         <StoryCard n={1} icon={<Crosshair className="h-6 w-6" aria-hidden="true" />} tone="var(--critical)" big={n(t.tried)} title="attacks tried">
           {zl.rounds.length} {zl.rounds.length === 1 ? "round" : "rounds"}, planned by the AI.
         </StoryCard>
-        <StoryCard n={2} icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />} tone="var(--ok)" big={n(t.stopped)} title="stopped by ZeroLeak">
+        <StoryCard n={2} icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />} tone="var(--ok)" big={n(t.stopped)} title="stopped by Sentra">
           {t.last.detected === t.last.scenarios ? `Last round: all ${t.last.scenarios} caught.` : `Last round: ${t.last.detected} of ${t.last.scenarios} caught.`}
         </StoryCard>
         <StoryCard
@@ -109,7 +109,7 @@ export function ProofPage() {
             height={300}
             yTitle="Customer files"
             series={[
-              { label: "Taken before ZeroLeak raised the alarm", data: zl.rounds.map((r) => r.records_stolen_before_detection), color: C.red, fill: true },
+              { label: "Taken before Sentra raised the alarm", data: zl.rounds.map((r) => r.records_stolen_before_detection), color: C.red, fill: true },
               { label: "Taken and never caught", data: zl.rounds.map((r) => r.records_stolen_undetected), color: C.orange, dashed: true },
             ]}
           />
@@ -119,7 +119,7 @@ export function ProofPage() {
       {o ? (
         <section aria-label="Compared with the old system" className="grid gap-4 md:grid-cols-2">
           <Versus
-            title="ZeroLeak"
+            title="Sentra"
             sub="learns after every round"
             good
             stopped={`${n(t.stopped)} of ${n(t.tried)}`}
@@ -178,7 +178,7 @@ function RoundTable({ run }: { run: RedTeamRun }) {
       </div>
       {changes.some((c) => c.accepted.length) ? (
         <div className="panel p-4 text-sm">
-          <h3 className="mb-2 font-semibold">What ZeroLeak changed</h3>
+          <h3 className="mb-2 font-semibold">What Sentra changed</h3>
           <ul className="space-y-1">
             {changes
               .filter((c) => c.accepted.length)
@@ -260,7 +260,7 @@ function NextSteps() {
         <ShieldCheck className="h-10 w-10 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div className="flex-1">
           <div className="text-lg font-semibold">Full test results and the work check</div>
-          <div className="muted">Every round, what ZeroLeak learned, and the work check.</div>
+          <div className="muted">Every round, what Sentra learned, and the work check.</div>
         </div>
         <ArrowRight className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
       </Link>

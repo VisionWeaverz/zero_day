@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ZeroLeak · Attacker console</title>
+<title>Sentra · Attacker console</title>
 <meta name="theme-color" content="#8e1b2b" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:wght@500;600;700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <style>
 /*
- * Same light layout, cards and type as the ZeroLeak dashboard, with a crimson band instead of the
+ * Same light layout, cards and type as the Sentra dashboard, with a crimson band instead of the
  * blue one, so nobody mistakes the attacker laptop for the bank's screen.
  */
 :root {
@@ -253,7 +253,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
       <div class="logo-mark" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>
       </div>
-      <div><b>ZeroLeak · Red team</b><span>Attacker console</span></div>
+      <div><b>Sentra · Red team</b><span>Attacker console</span></div>
       <span class="tag">Attacker laptop</span>
     </div>
     <div class="band-status">
@@ -268,7 +268,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
   <aside class="panel" aria-label="Attack setup">
     <div class="sec">
       <div class="sec-title"><span class="step-no">1</span><h2>Target bank server</h2></div>
-      <label class="field" for="server">Server address (laptop running ZeroLeak)</label>
+      <label class="field" for="server">Server address (laptop running Sentra)</label>
       <input type="text" id="server" placeholder="http://192.168.1.20:8000" autocomplete="off" />
       <label class="field" for="key">Shared key</label>
       <input type="password" id="key" placeholder="REDTEAM_API_KEY" autocomplete="off" />
@@ -340,7 +340,7 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
       </div>
       <label class="field">Defender on the bank server</label>
       <div class="seg" role="radiogroup" id="defender">
-        <button type="button" class="on" data-v="learning" role="radio" aria-checked="true">ZeroLeak (learning)</button>
+        <button type="button" class="on" data-v="learning" role="radio" aria-checked="true">Sentra (learning)</button>
         <button type="button" data-v="pipeline" role="radio" aria-checked="false">Fixed rules (baseline)</button>
       </div>
       <label class="field" for="label">Run name (shown on the bank's dashboard)</label>
@@ -364,19 +364,19 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
     <div class="panel pbar">
       <button class="btn primary big" id="p-launch" type="button">▶ Start the attack</button>
       <button class="btn stop big hidden" id="p-stop" type="button">■ Stop</button>
-      <div class="muted" style="flex:1;min-width:240px;font-size:1.05rem">An AI plays a criminal and tries to steal customer files. ZeroLeak has to catch it.
+      <div class="muted" style="flex:1;min-width:240px;font-size:1.05rem">An AI plays a criminal and tries to steal customer files. Sentra has to catch it.
         <a href="#" id="p-settings" style="color:var(--brand);font-weight:700">Change the settings</a></div>
       <div id="p-msg" style="flex-basis:100%"></div>
     </div>
     <div class="panel empty" id="empty">
       <h2><span class="only-setup">Pick your attacks, then press Launch</span><span class="only-presenter" style="font-size:1.5rem">Press “Start the attack”. Here is what will happen:</span></h2>
-      <div class="muted">Every attack is played against a synthetic bank on the ZeroLeak server. Only the attack plan goes over the network; the bank sends back its verdict.</div>
+      <div class="muted">Every attack is played against a synthetic bank on the Sentra server. Only the attack plan goes over the network; the bank sends back its verdict.</div>
       <div class="flow">
         <div><b>1. Plan</b>The AI attacker writes a plan: which account, how it gets in, how many records, how data leaves.</div>
         <div class="arrow">→</div>
         <div><b>2. Attack</b>The bank server turns the plan into login, record and email activity on its systems.</div>
         <div class="arrow">→</div>
-        <div><b>3. Verdict</b>ZeroLeak decides. You see the exact step it was caught at and the records taken before that.</div>
+        <div><b>3. Verdict</b>Sentra decides. You see the exact step it was caught at and the records taken before that.</div>
         <div class="arrow">→</div>
         <div><b>4. Adapt</b>The attacker learns what gave it away and tries again. The defender learns too.</div>
       </div>
@@ -398,13 +398,13 @@ footer { max-width: 1440px; margin: 0 auto; padding: 0 24px 28px; font-size: 0.8
           <li data-p="write"><div class="side atk">Attacker</div><div class="n"><span class="ic">3</span>Write plan</div><div class="d">Picks values for 14 knobs</div></li>
           <li data-p="check"><div class="side atk">Attacker</div><div class="n"><span class="ic">4</span>Check plan</div><div class="d">Clamped to safe limits</div></li>
           <li data-p="send"><div class="side atk">Network</div><div class="n"><span class="ic">5</span>Send plans</div><div class="d">Only the plans go to the bank</div></li>
-          <li data-p="judge" class="def"><div class="side dfn">Bank · ZeroLeak</div><div class="n"><span class="ic">6</span>Judge</div><div class="d">Rules on every event, AI only on trigger</div></li>
+          <li data-p="judge" class="def"><div class="side dfn">Bank · Sentra</div><div class="n"><span class="ic">6</span>Judge</div><div class="d">Rules on every event, AI only on trigger</div></li>
           <li data-p="learn" class="def"><div class="side dfn">Both sides</div><div class="n"><span class="ic">7</span>Learn</div><div class="d">Attacker adapts, defender tightens limits</div></li>
         </ol>
       </div>
       <div class="kpis">
         <div class="panel kpi"><div class="v" id="k-sent">0</div><div class="l">Attacks tried</div></div>
-        <div class="panel kpi green"><div class="v" id="k-caught">0</div><div class="l">Caught by ZeroLeak</div></div>
+        <div class="panel kpi green"><div class="v" id="k-caught">0</div><div class="l">Caught by Sentra</div></div>
         <div class="panel kpi red x"><div class="v" id="k-escaped">0</div><div class="l">Got through</div></div>
         <div class="panel kpi red"><div class="v" id="k-stolen">0</div><div class="l">Customer files that got out</div></div>
         <div class="panel kpi x"><div class="v" id="k-mb">0</div><div class="l">MB out before detection</div></div>
@@ -710,10 +710,10 @@ function handle(e) {
     case "run_started":
       S.info = e;
       $("run-title").textContent = e.label || "Attack run";
-      $("run-sub").textContent = `Run ${e.run_id} · ${e.rounds} round${e.rounds > 1 ? "s" : ""} · attacker: ${e.attacker.backend}${e.attacker.model && e.attacker.backend === "ollama" ? " (" + e.attacker.model + ")" : ""} · defender: ${e.defender === "pipeline" ? "fixed rules (baseline)" : "ZeroLeak learning defender"}`;
+      $("run-sub").textContent = `Run ${e.run_id} · ${e.rounds} round${e.rounds > 1 ? "s" : ""} · attacker: ${e.attacker.backend}${e.attacker.model && e.attacker.backend === "ollama" ? " (" + e.attacker.model + ")" : ""} · defender: ${e.defender === "pipeline" ? "fixed rules (baseline)" : "Sentra learning defender"}`;
       logLine(e.t, `Run ${e.run_id} started. It also shows on the bank's dashboard, Attack test page.`);
       $("feed-list").innerHTML = "";
-      say("Start", "", `Test started: <b>${e.rounds} round${e.rounds > 1 ? "s" : ""}</b> vs ${e.defender === "pipeline" ? "the old rules" : "ZeroLeak"}.`);
+      say("Start", "", `Test started: <b>${e.rounds} round${e.rounds > 1 ? "s" : ""}</b> vs ${e.defender === "pipeline" ? "the old rules" : "Sentra"}.`);
       break;
     case "round_started": {
       S.current = e.round;
@@ -807,16 +807,16 @@ function handle(e) {
       R.cards.forEach((c) => {
         c.el.className = "card sent"; setBadge(c, "sent", "Defender checking", true);
         const res = c.el.querySelector("[data-result]");
-        if (res) res.innerHTML = `<div class="lessons" style="background:var(--defender-soft);border-color:#c8daf5"><b style="color:var(--defender)"><span class="dots">ZeroLeak is checking</span></b>
+        if (res) res.innerHTML = `<div class="lessons" style="background:var(--defender-soft);border-color:#c8daf5"><b style="color:var(--defender)"><span class="dots">Sentra is checking</span></b>
           <ul class="think" style="margin-top:4px"><li class="done"><span class="s">✓</span><span>Plan received by the bank</span></li>
           <li class="now"><span class="s">›</span><span>Bank turns it into login, record and email activity, then cheap rules check every event; the ML model and the LLM wake only if something looks wrong</span></li></ul></div>`;
       });
       proc("send", `${e.plans} plans sent`, { done: true });
       proc("judge", "Rules on every event, ML and LLM only on trigger");
       R.el.querySelector("[data-sum]").textContent = `Sent ${e.plans} plans to the bank server…`;
-      stateBadge(`Round ${e.round}: ZeroLeak is judging`, "sent", true);
+      stateBadge(`Round ${e.round}: Sentra is judging`, "sent", true);
       logLine(e.t, `Round ${e.round}: sent ${e.plans} plans to the bank server`);
-      say("Bank", "bank", `ZeroLeak is checking every login, file and email<span class="dots"></span>`);
+      say("Bank", "bank", `Sentra is checking every login, file and email<span class="dots"></span>`);
       break;
     }
     case "round_result": roundResult(e); break;
@@ -829,7 +829,7 @@ function handle(e) {
       break;
     case "done":
       stateBadge("Finished", "caught"); logLine(e.t, "Run finished.");
-      say("Result", S.totals.caught === S.totals.sent ? "good" : "bad", `Done. ZeroLeak caught <b>${fmt(S.totals.caught)} of ${fmt(S.totals.sent)}</b>. Full results: bank dashboard, “Does it work?”.`);
+      say("Result", S.totals.caught === S.totals.sent ? "good" : "bad", `Done. Sentra caught <b>${fmt(S.totals.caught)} of ${fmt(S.totals.sent)}</b>. Full results: bank dashboard, “Does it work?”.`);
       break;
     case "finished":
       setRunning(false);
@@ -869,9 +869,9 @@ function roundResult(e) {
   e.scenarios.forEach((sc, i) => {
     const f = fbById[sc.scenario_id] || {};
     const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
-    if (f.detected && !(opened > 0 && stolen >= opened)) say("ZeroLeak", "good", `Attack ${i + 1} <b>caught</b>. ${fmt(stolen)} of ${fmt(opened)} files got out.`);
-    else if (f.detected) say("ZeroLeak", "bad", `Attack ${i + 1} caught <b>too late</b>. All ${fmt(opened)} files got out.`);
-    else say("ZeroLeak", "bad", `Attack ${i + 1} <b>got through</b>. ${fmt(opened)} files taken.`);
+    if (f.detected && !(opened > 0 && stolen >= opened)) say("Sentra", "good", `Attack ${i + 1} <b>caught</b>. ${fmt(stolen)} of ${fmt(opened)} files got out.`);
+    else if (f.detected) say("Sentra", "bad", `Attack ${i + 1} caught <b>too late</b>. All ${fmt(opened)} files got out.`);
+    else say("Sentra", "bad", `Attack ${i + 1} <b>got through</b>. ${fmt(opened)} files taken.`);
   });
   say("Result", row.detected === row.scenarios ? "good" : "", `Round ${e.round}: <b>${row.detected} of ${row.scenarios}</b> caught.${row.defender_policy_changes ? ` ${row.defender_policy_changes} check${row.defender_policy_changes === 1 ? "" : "s"} tightened.` : ""}`);
   logLine(e.t, `Round ${e.round}: ${row.detected}/${row.scenarios} caught, ${row.records_stolen_before_detection} records stolen before detection (${e.seconds}s)`);
@@ -885,7 +885,7 @@ function renderResult(c, sc, f) {
   const opened = f.records_opened_total || 0, stolen = f.records_before_detection || 0;
   const late = caught && opened > 0 && stolen >= opened;  // flagged only after everything was taken
   c.el.className = `card ${late ? "late" : caught ? "caught" : "escaped"}`;
-  setBadge(c, late ? "late" : caught ? "caught" : "escaped", late ? "Caught too late" : caught ? "Caught by ZeroLeak" : "Got through");
+  setBadge(c, late ? "late" : caught ? "caught" : "escaped", late ? "Caught too late" : caught ? "Caught by Sentra" : "Got through");
   const pct = opened ? Math.round((stolen / opened) * 100) : 0;
   const titles = (SETUP && SETUP.rule_titles) || {};
   let verdict;
@@ -906,11 +906,11 @@ function renderResult(c, sc, f) {
   // steps
   let lis = "", lastDay = 0;
   tl.steps.forEach((s, i) => {
-    if (caught && i === tl.caught_before_step) lis += `<li class="cut">ZeroLeak stopped the attack here. Steps below would have been blocked.</li>`;
+    if (caught && i === tl.caught_before_step) lis += `<li class="cut">Sentra stopped the attack here. Steps below would have been blocked.</li>`;
     if (s.day !== lastDay) { lis += `<li class="dayhead">Day ${s.day} · ${esc(s.ts.slice(0, 10))}</li>`; lastDay = s.day; }
     lis += `<li class="${s.after_detection ? "after" : ""}"><span class="t">${esc(s.ts.slice(11, 16))}${s.end && s.end !== s.ts ? "–" + esc(s.end.slice(11, 16)) : ""}</span><span>${esc(s.label)}</span></li>`;
   });
-  if (caught && tl.caught_before_step == null) lis += `<li class="cut">ZeroLeak acted after the last step.</li>`;
+  if (caught && tl.caught_before_step == null) lis += `<li class="cut">Sentra acted after the last step.</li>`;
   if (tl.truncated) lis += `<li class="dayhead">… more steps not shown</li>`;
   const steps = tl.steps.length ? `<details class="more" ${caught ? "open" : ""}><summary>How it unfolded (${tl.steps.length} steps over ${tl.days} day${tl.days > 1 ? "s" : ""})</summary><ol class="steps">${lis}</ol></details>` : "";
   c.el.querySelector("[data-result]").innerHTML = `

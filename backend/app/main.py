@@ -1,4 +1,4 @@
-"""ZeroLeak API. Run: uvicorn app.main:app --reload (from backend/)."""
+"""Sentra API. Run: uvicorn app.main:app --reload (from backend/)."""
 
 from __future__ import annotations
 
@@ -27,11 +27,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     s = pipeline.run()
-    logging.getLogger("zeroleak.auth").info("demo accounts: %s", auth.seed_demo_accounts(s.data.employees))
+    logging.getLogger("sentra.auth").info("demo accounts: %s", auth.seed_demo_accounts(s.data.employees))
     yield
 
 
-app = FastAPI(title="ZeroLeak API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Sentra API", version="0.1.0", lifespan=lifespan)
 # The UI normally reaches us same-origin through nginx (/api). CORS is for `npm run dev`.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(redteam_router)

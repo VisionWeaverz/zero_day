@@ -30,7 +30,7 @@ from app.redteam.contract import Feedback, Scenario
 from app.redteam.plan import (ENTRY_MODES, EXFIL_CHANNELS, AttackPlan, World, compile_plan,
                               plan_schema, validate_plan)
 
-log = logging.getLogger("zeroleak.redteam")
+log = logging.getLogger("sentra.redteam")
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "granite4")

@@ -7,7 +7,7 @@ Jury demo: [DEMO.md](DEMO.md).
 
 - An **offline** red-team loop. The attacker runs as a separate program, normally on another
   laptop, and reaches the main project only through its red-team API (see below).
-- Offline means it never runs in live monitoring, so ZeroLeak's
+- Offline means it never runs in live monitoring, so Sentra's
   "AI on demand" design is unchanged: live detection is still cheap rules first, AI only on trigger.
 - The attacker is a local LLM served by **Ollama** (default model `granite4`, IBM Granite 4).
   It writes **attack plans**, a compiler turns each plan into **metadata-only events** in the
@@ -31,18 +31,18 @@ Jury demo: [DEMO.md](DEMO.md).
 
 ## Two machines on the same Wi-Fi (the normal setup)
 
-The **defender stays in the main ZeroLeak project** (server laptop). The **attacker LLM runs on
+The **defender stays in the main Sentra project** (server laptop). The **attacker LLM runs on
 another device** (attacker laptop with Ollama) and talks to the server over the network. Only
 attack plans and verdicts cross the network; the bank's logs never leave the server.
 
 ```
- attacker laptop (Ollama)                         server laptop (ZeroLeak backend + dashboard)
+ attacker laptop (Ollama)                         server laptop (Sentra backend + dashboard)
  python -m app.redteam remote ──── HTTP, X-API-Key ───▶ /redteam/*  → defender → feedback
           ▲                                                   │
           └──────────────── feedback per round ◀──────────────┘   dashboard: Red team page
 ```
 
-**1. Server laptop** (runs ZeroLeak and the defender):
+**1. Server laptop** (runs Sentra and the defender):
 
 ```bash
 # a shared key, e.g. from: python -c "import secrets; print(secrets.token_urlsafe(24))"

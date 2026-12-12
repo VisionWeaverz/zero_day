@@ -30,7 +30,7 @@ from app.redteam import attacker as atk
 from app.redteam.plan import ENTRY_MODES, EXFIL_CHANNELS, LIMITS, validate_plan
 from app.redteam.remote import Cancelled, Server, run_remote
 
-log = logging.getLogger("zeroleak.redteam.console")
+log = logging.getLogger("sentra.redteam.console")
 STATIC = Path(__file__).with_name("console_static")
 RUNS_DIR = Path(os.getenv("REDTEAM_RUNS_DIR", "runs/remote"))
 
@@ -155,7 +155,7 @@ def _recorded_runs() -> list[dict[str, Any]]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="ZeroLeak attacker console", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Sentra attacker console", docs_url=None, redoc_url=None)
 
     @app.get("/")
     def index():
@@ -260,7 +260,7 @@ def serve(host: str = "127.0.0.1", port: int = 8800, open_browser: bool = False)
     import uvicorn
 
     url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}"
-    print(f"ZeroLeak attacker console: {url}  (Ctrl+C to stop)")
+    print(f"Sentra attacker console: {url}  (Ctrl+C to stop)")
     if open_browser:
         import webbrowser
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

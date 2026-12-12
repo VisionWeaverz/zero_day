@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-log = logging.getLogger("zeroleak.defender")
+log = logging.getLogger("sentra.defender")
 
 ERRORS = (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, json.JSONDecodeError)
 

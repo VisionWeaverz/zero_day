@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ZeroLeak defender feedback",
+  "title": "Sentra defender feedback",
   "type": "object",
   "required": [
     "scenario_id",

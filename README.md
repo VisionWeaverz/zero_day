@@ -1,9 +1,9 @@
-# ZeroLeak
+# Sentra
 
 **Catching insider and stolen-account data theft in banks before the data leaves.**
 Team ZeroDay · HACKKSHETRA 3.0
 
-ZeroLeak links logins, mailbox activity and customer-record access into one risk score, then acts
+Sentra links logins, mailbox activity and customer-record access into one risk score, then acts
 before data leaves. It is built around the Bank of Baroda pattern (July 2026): one employee mailbox
 taken over, customer records pulled, zipped and mailed out, while core banking was never touched.
 
@@ -22,7 +22,9 @@ docker compose up --build
 
 - UI: http://localhost:5173
 - API docs (Swagger): http://localhost:8000/docs
-- Postgres: `localhost:5433`, user / password / db `zeroleak`
+- Postgres: `localhost:5433`, user / password / db `zeroleak` (tables and views: [docs/DATABASE.md](docs/DATABASE.md))
+- Sign in with `manager@bankofdemo.in`, `analyst@bankofdemo.in` or a staff login such as
+  `asha.rao@bankofdemo.in`. Set `ZEROLEAK_DEMO_PASSWORD` in `.env` first: it is the password for all demo logins.
 
 The UI calls `/api/...` on its own origin; nginx forwards it to the API container, so it works from
 any machine on the network.
@@ -34,7 +36,7 @@ any machine on the network.
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload            # http://localhost:8000/docs
+ZEROLEAK_DEMO_PASSWORD=<pick one> uvicorn app.main:app --reload   # http://localhost:8000/docs
 
 # terminal 2: UI (Node 20+)
 cd frontend
@@ -63,8 +65,10 @@ cd backend && pytest -q
 | Simulated auto-containment + incident report draft (CERT-In / DPDP deadlines) | ✅ `response.py` |
 | Live attack replay streamed as NDJSON | ✅ `replay.py`, `/replay/stream` |
 | Results written to Postgres when `DATABASE_URL` is set | ✅ `store.py` |
-| React dashboard: Overview, Alerts, Alert detail with attack-chain graph, Employees, Employee detail, Live replay | ✅ `frontend/` |
-| Pseudonymised staff; real name shown only after a high/critical alert | ✅ |
+| Three workspaces after sign-in: Manager (overview, locks, reports), Analyst (incident queue, investigation), Employee (own approved work) | ✅ `frontend/` |
+| Password sign-in (scrypt hashes) with roles checked by the server on every request | ✅ `auth.py` |
+| Account lock and unlock with separate manager and employee reasons; automatic lock when the work check holds a request | ✅ `locks.py` |
+| Staff, customers, activity logs, alerts, locks and logins stored in Postgres | ✅ `store.py`, [docs/DATABASE.md](docs/DATABASE.md) |
 
 ### Planted scenarios (so the demo always has something to find)
 

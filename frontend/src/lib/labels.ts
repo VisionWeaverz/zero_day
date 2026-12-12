@@ -97,7 +97,7 @@ export const eventLabel = (t: string) => EVENT_LABEL[t] ?? t.replace(/_/g, " ");
 
 /** "LLM vs learning defender" style run labels come from the attacker laptop. */
 export function runKindLabel(kind: string | undefined) {
-  return kind === "pipeline" ? "Old system (doesn't learn)" : "ZeroLeak (learns)";
+  return kind === "pipeline" ? "Old system (doesn't learn)" : "Sentra (learns)";
 }
 
 /** Alert titles come from the backend in analyst wording; show them in plain words. */

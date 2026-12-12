@@ -1,6 +1,6 @@
 # Jury demo: attacker LLM vs learning defender
 
-About 6 to 8 minutes on stage. Two laptops: one is the **bank** (ZeroLeak + defender), the
+About 6 to 8 minutes on stage. Two laptops: one is the **bank** (Sentra + defender), the
 other is the **attacker** (an LLM that plans data theft). The jury watches the dashboard's
 **Red team** page: records stolen go down as the defender learns from what it missed.
 
@@ -9,7 +9,7 @@ bank data, nothing leaves the bank laptop except attack plans and verdicts.
 
 ```
  Laptop B: ATTACKER                              Laptop A: BANK (main project)
- Ollama + granite4                               ZeroLeak backend + dashboard
+ Ollama + granite4                               Sentra backend + dashboard
  attacker console (python -m app.redteam ui)
    or python -m app.redteam remote  ── plans ──▶ /redteam API → learning defender
                                ◀── verdicts ──   (Tier 0 rules → Tier 1 ML → Tier 2 LLM)
@@ -40,7 +40,7 @@ On the page (left column, top to bottom):
    insider, fake tickets, service account at night, office-hours takeover, read-only insider),
    or *Design your own attack* with the same knobs the LLM uses. Tick none and the attacker
    chooses from round 1. From round 2 the attacker always adapts to what got caught.
-4. **Run**: rounds, attacks per round, defender (*ZeroLeak (learning)* or *Fixed rules
+4. **Run**: rounds, attacks per round, defender (*Sentra (learning)* or *Fixed rules
    (baseline)*), a run name, then **Launch attack**. **Stop** ends the run at the next step.
 
 The right side starts with **What is happening now**, a 7-step bar that lights up the current
@@ -56,10 +56,10 @@ away). On a laptop CPU the wait for the model is the long part, so this is what 
 
 Then, live: the LLM writing each plan (its raw output scrolling in a dark box),
 the plan as plain chips (account, way in, days, hours, records a day, how data leaves), then the
-bank's verdict per attack: **Caught by ZeroLeak**, **Caught too late** (flagged only after every
+bank's verdict per attack: **Caught by Sentra**, **Caught too late** (flagged only after every
 record was taken, typical of the fixed-rules baseline, which acts at the end of the day) or **Got through**, the day and time it was
 caught, records taken before that out of records opened, the rules that gave it away, and a
-step-by-step timeline with a green line "ZeroLeak stopped the attack here" (later steps struck
+step-by-step timeline with a green line "Sentra stopped the attack here" (later steps struck
 out). Tiles and a per-round chart add it all up. Reloading the page keeps the run.
 
 Only plans and verdicts cross the network: the console asks the bank for a compact step summary
@@ -112,7 +112,7 @@ python -m app.redteam remote --server http://10.42.0.15:8000 --rounds 4 --per-ro
 ```
 
 Or do both rehearsal runs from the attacker console: same settings, defender *Fixed rules
-(baseline)* for the first, *ZeroLeak (learning)* for the second.
+(baseline)* for the first, *Sentra (learning)* for the second.
 
 - [ ] Each run is saved on laptop B in `backend/runs/remote/<run_id>/`. **Copy both folders to a
       USB stick and to laptop A.** These are the recorded LLM attacks for the backup plan.
@@ -139,7 +139,7 @@ Or do both rehearsal runs from the attacker console: same settings, defender *Fi
 
 **Step 1. The problem (30 s, Overview page).**
 > "Bank of Baroda's 2026 incident started from one employee's mailbox. A stolen login looks
-> exactly like the employee. ZeroLeak watches metadata only: who opened which kind of record,
+> exactly like the employee. Sentra watches metadata only: who opened which kind of record,
 > when, from where, and whether a ticket explains it."
 
 **Step 2. Efficient AI (30 s, still Overview or Red team page tiles).**
@@ -167,7 +167,7 @@ python -m app.redteam remote --server http://<A-ip>:8000 --rounds 4 --per-round 
 
 While the first plan is being written, point at the dark box:
 > "This is the attacker LLM writing its plan right now. Then the bank judges it. Here: caught on
-> day 1 at 00:41, after 0 of 1,300 records. The green line is where ZeroLeak stopped it."
+> day 1 at 00:41, after 0 of 1,300 records. The green line is where Sentra stopped it."
 
 > "The LLM never writes logs itself. It picks values for 14 bounded knobs: which role to
 > impersonate, how many records a day, office hours or night, how much from the employee's own

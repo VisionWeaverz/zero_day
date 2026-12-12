@@ -1,4 +1,4 @@
-"""Defender side of the contract, plus a built-in defender that wraps the current ZeroLeak pipeline.
+"""Defender side of the contract, plus a built-in defender that wraps the current Sentra pipeline.
 
 Anyone can plug in a defender by implementing ``Defender`` (in-process), or by reading
 ``round_NN/scenarios.json`` and writing ``round_NN/feedback.json`` (any process / language).
@@ -71,9 +71,9 @@ def alerting_users(days: pd.DataFrame) -> set[str]:
 
 
 class PipelineDefender:
-    """Built-in defender: the ZeroLeak detection pipeline, scored once per day (batch)."""
+    """Built-in defender: the Sentra detection pipeline, scored once per day (batch)."""
 
-    name = "zeroleak-pipeline"
+    name = "sentra-pipeline"
 
     def __init__(self, seed: int = config.SEED):
         self.seed = seed
