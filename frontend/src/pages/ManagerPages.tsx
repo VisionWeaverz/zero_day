@@ -9,7 +9,7 @@ import { BarChart, C, LineChart } from "@/components/Charts";
 import { RiskMeter } from "@/components/RiskMeter";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { Card, Unavailable, WsHead } from "@/components/Workspace";
-import { getAlerts, getLocks, getEmployee, getEmployees, getOverview, roleLabel, type Alert, type Severity } from "@/lib/api";
+import { getAlerts, getLocks, getEmployee, getEmployees, getOverview, roleLabel, type Alert, type Overview, type Severity } from "@/lib/api";
 import { ALERT_KIND_LABEL, SEVERITY_LABEL } from "@/lib/labels";
 import { facts, niceDay, personName } from "@/lib/story";
 
@@ -96,6 +96,7 @@ export function ManagerOverviewPage() {
         what="Customer files at risk, the staff behind them, and the cases still open."
         action={d ? <span className="panel px-3 py-2 text-sm text-[var(--muted)]">Reporting window · {niceDay(d.period.start)} to {niceDay(d.period.end)}</span> : null}
       />
+      {d?.data_sources ? <DataSources items={d.data_sources} /> : null}
       <LockedAccounts />
       <QueryState q={ov}>
         {d ? (
@@ -427,5 +428,24 @@ function LockedAccounts() {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Where the numbers come from: real data versus simulated, said plainly. */
+function DataSources({ items }: { items: NonNullable<Overview["data_sources"]> }) {
+  return (
+    <div className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Data sources">
+      {items.map((x) => (
+        <span key={x.what} className="panel inline-flex items-center gap-2 px-3 py-1.5" title={x.detail}>
+          <span
+            className="rounded-full px-2 py-0.5 text-xs font-semibold"
+            style={x.kind === "real" ? { background: "var(--accent-soft)", color: "var(--accent)" } : { background: "var(--panel-2)", color: "var(--muted)" }}
+          >
+            {x.kind === "real" ? "Real data" : "Simulated"}
+          </span>
+          {x.what}
+        </span>
+      ))}
+    </div>
   );
 }

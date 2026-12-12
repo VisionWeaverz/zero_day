@@ -39,7 +39,9 @@ def load_dataset(seed: int = config.SEED) -> tuple[Dataset, str]:
     if config.CERT_DIR:
         from app.cert_loader import load
         return load(config.CERT_DIR), "cert-r4.2"
-    return generate(seed=seed), "synthetic"
+    from app import bank_data
+
+    return generate(seed=seed), ("synthetic staff + real Kaggle customers" if bank_data.enabled() else "synthetic")
 
 
 def run(seed: int = config.SEED, data: Dataset | None = None) -> State:

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { AnalystDetails } from "@/components/AnalystDetails";
 import { C, LineChart } from "@/components/Charts";
+import { CustomersCard } from "@/components/CustomersCard";
 import { DataTable } from "@/components/DataTable";
 import { InfoTip } from "@/components/InfoTip";
 import { PersonCell } from "@/components/PersonCell";
@@ -116,6 +117,8 @@ export function EmployeeDetailPage() {
           ]}
         />
       </section>
+
+      <CustomersCard userId={userId} />
 
       <section>
         <h2 className="mb-3">Alerts</h2>

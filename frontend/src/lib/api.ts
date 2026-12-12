@@ -115,8 +115,10 @@ export type AccountStatus = { user_id: string; locked: boolean; at?: string; sev
 export type GraphNode = { id: string; label: string; kind: string; risky?: boolean };
 export type GraphEdge = { id: string; source: string; target: string; label: string };
 
+export type DataSource = { what: string; kind: "real" | "simulated"; detail: string };
 export type Overview = {
   source: string;
+  data_sources?: DataSource[];
   explainer: string;
   took_s: number;
   period: { start: string; end: string };
@@ -206,6 +208,22 @@ export const getAlerts = (p: { severity?: string; kind?: string; status?: string
 export const getAlert = (id: string) => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}`);
 export const getEmployees = (p: { q?: string; sort?: string } = {}) =>
   request<{ items: EmployeeRow[]; total: number }>(`/employees${qs(p)}`);
+export type CustomerRow = {
+  customer_id: string;
+  relationship: string;
+  name: string;
+  city: string | null;
+  gender: string | null;
+  age: number | null;
+  balance_inr: number | null;
+  transactions: number | null;
+  total_inr: number | null;
+  last_txn: string | null;
+  source: string;
+  times_opened: number;
+};
+export type EmployeeCustomers = { total: number; items: CustomerRow[]; opened_outside_portfolio: number; customers_outside_portfolio: number };
+export const getEmployeeCustomers = (id: string) => request<EmployeeCustomers>(`/employees/${encodeURIComponent(id)}/customers`);
 export const getEmployee = (id: string) => request<EmployeeDetail>(`/employees/${encodeURIComponent(id)}`);
 export const containEmployee = (id: string, by = "analyst") =>
   request<Containment>(`/employees/${encodeURIComponent(id)}/contain${qs({ reason: by })}`, { method: "POST" });

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { CustomersCard } from "@/components/CustomersCard";
 import { LockControl, sevColor } from "@/components/LockControl";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { Card, WsHead } from "@/components/Workspace";
@@ -121,6 +122,7 @@ export function ManagerPersonView({ d }: { d: EmployeeDetail }) {
           )}
         </Card>
       </div>
+      <CustomersCard userId={e.user_id} />
     </div>
   );
 }

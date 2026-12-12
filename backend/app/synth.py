@@ -214,5 +214,8 @@ def generate(seed: int = config.SEED, n_employees: int = config.N_EMPLOYEES,
 
     ev = pd.DataFrame(events, columns=EVENT_COLUMNS).sort_values("ts").reset_index(drop=True)
     ev["event_id"] = np.arange(len(ev))
-    return Dataset(emp, cust, rel, ev, start, end,
+    data = Dataset(emp, cust, rel, ev, start, end,
                    {"bob_mailbox_takeover": bob.user_id, "low_and_slow": slow.user_id})
+    from app import bank_data  # real Kaggle customers when SENTRA_BANK_CSV is set
+
+    return bank_data.apply(data, seed)

@@ -30,13 +30,16 @@ def save(state: "State") -> bool:
         days = state.days.drop(columns=["hits", "reasons"]).copy()
         from sqlalchemy import text
 
-        customers = state.data.customers.assign(name=state.data.customers.customer_id.map(customer_name))
+        c = state.data.customers
+        gender = c["gender"] if "gender" in c else [None] * len(c)
+        customers = c.assign(name=[customer_name(i, g if isinstance(g, str) else None) for i, g in zip(c.customer_id, gender)])
         emp = state.data.employees.drop(columns=["pseudonym"])
         with engine.begin() as conn:
             for view in ("employee_logs", "employee_customer_list"):
                 conn.execute(text(f"DROP VIEW IF EXISTS {view}"))
             emp.to_sql("employees", conn, if_exists="replace", index=False)
             customers.to_sql("customers", conn, if_exists="replace", index=False)
+            _save_kaggle(conn, state)
             state.data.relationships.to_sql("employee_customers", conn, if_exists="replace", index=False)
             state.data.events.to_sql("events", conn, if_exists="replace", index=False, chunksize=5000)
             days.to_sql("user_days", conn, if_exists="replace", index=False)
@@ -50,7 +53,9 @@ def save(state: "State") -> bool:
                 "LEFT JOIN customers c USING (customer_id) ORDER BY v.ts"))
             conn.execute(text(
                 "CREATE VIEW employee_customer_list AS SELECT DISTINCT e.name AS employee, e.role, e.branch, "
-                "ec.reason AS relationship, ec.customer_id, c.name AS customer, c.canary AS trap_record, ec.user_id "
+                "ec.reason AS relationship, ec.customer_id, c.name AS customer, c.canary AS trap_record, ec.user_id"
+                + (", c.city, c.gender, c.age_2016, c.balance_inr, c.transactions, c.source "
+                   if "source" in state.data.customers else " ") +
                 "FROM employee_customers ec JOIN employees e USING (user_id) JOIN customers c USING (customer_id) "
                 "ORDER BY e.name, ec.customer_id"))
         log.info("saved pipeline tables to Postgres")
@@ -60,20 +65,40 @@ def save(state: "State") -> bool:
         return False
 
 
-_CF = ["Aarav", "Bhavna", "Chetan", "Deepa", "Farhan", "Geetha", "Harish", "Indira", "Jayant", "Kamala",
-       "Lokesh", "Madhuri", "Nitin", "Padma", "Rajesh", "Savitha", "Tarun", "Usha", "Vinay", "Yamini",
-       "Abhishek", "Bindu", "Darshan", "Esha", "Girish", "Hema", "Imran", "Jyothi", "Karthik", "Latha",
-       "Mohan", "Nandini", "Pradeep", "Rashmi", "Sanjay", "Shobha", "Uday", "Vani", "Yogesh", "Zoya"]
+_CM = ["Aarav", "Chetan", "Farhan", "Harish", "Jayant", "Lokesh", "Nitin", "Rajesh", "Tarun", "Vinay",
+       "Abhishek", "Darshan", "Girish", "Imran", "Karthik", "Mohan", "Pradeep", "Sanjay", "Uday", "Yogesh"]
+_CW = ["Bhavna", "Deepa", "Geetha", "Indira", "Kamala", "Madhuri", "Padma", "Savitha", "Usha", "Yamini",
+       "Bindu", "Esha", "Hema", "Jyothi", "Latha", "Nandini", "Rashmi", "Shobha", "Vani", "Zoya"]
+_CF = _CM + _CW
 _CL = ["Acharya", "Desai", "Hosamani", "Kamath", "Menon", "Pai", "Reddy", "Shenoy", "Srinivas", "Urs",
        "Bhandari", "Chandra", "Dsouza", "Gupta", "Hiremath", "Jain", "Karanth", "Mallya", "Naik", "Poojary",
        "Rai", "Salian", "Tantri", "Upadhya", "Vaidya", "Alva", "Banerjee", "Fernandes", "Kini", "Mishra",
        "Murthy", "Prabhu", "Quadros", "Sharma", "Thomas", "Verma", "Walia", "Yadav", "Zaveri", "Bhat"]
 
 
-def customer_name(customer_id: str) -> str:
-    """Stable made-up customer name for a customer ID (C00042 -> the same name every time)."""
+def customer_name(customer_id: str, gender: str | None = None) -> str:
+    """Stable made-up customer name for a customer ID (C00042 -> the same name every time).
+    The first name follows the customer's gender when the data has one."""
     n = int("".join(ch for ch in customer_id if ch.isdigit()) or 0)
-    return f"{_CF[n % len(_CF)]} {_CL[(n // len(_CF) + n * 7) % len(_CL)]}"
+    first = _CM if gender == "M" else _CW if gender == "F" else _CF
+    return f"{first[n % len(first)]} {_CL[(n // len(first) + n * 7) % len(_CL)]}"
+
+
+def _save_kaggle(conn, state) -> None:
+    """Real Kaggle data: the full raw file once, and the transactions of the customers Sentra uses."""
+    from sqlalchemy import inspect, text
+
+    from app import bank_data
+
+    if not bank_data.enabled():
+        return
+    raw = bank_data.transactions()
+    if not inspect(conn).has_table("kaggle_bank_transactions"):
+        raw.to_sql("kaggle_bank_transactions", conn, index=False, chunksize=5000, method="multi")
+        conn.execute(text("CREATE INDEX ON kaggle_bank_transactions (\"CustomerID\")"))
+        log.info("loaded %s Kaggle transactions", len(raw))
+    used = set(state.data.customers.customer_id)
+    raw[raw.CustomerID.isin(used)].to_sql("customer_transactions", conn, if_exists="replace", index=False)
 
 
 def ping() -> bool | None:

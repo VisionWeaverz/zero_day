@@ -65,6 +65,7 @@ cd backend && pytest -q
 | Simulated auto-containment + incident report draft (CERT-In / DPDP deadlines) | ✅ `response.py` |
 | Live attack replay streamed as NDJSON | ✅ `replay.py`, `/replay/stream` |
 | Results written to Postgres when `DATABASE_URL` is set | ✅ `store.py` |
+| Real customers and 1M real transactions from a Kaggle bank dataset (optional, `SENTRA_BANK_CSV`) | ✅ `bank_data.py`, [docs/REAL-DATA.md](docs/REAL-DATA.md) |
 | Three workspaces after sign-in: Manager (overview, locks, reports), Analyst (incident queue, investigation), Employee (own approved work) | ✅ `frontend/` |
 | Password sign-in (scrypt hashes) with roles checked by the server on every request | ✅ `auth.py` |
 | Account lock and unlock with separate manager and employee reasons; automatic lock when the work check holds a request | ✅ `locks.py` |

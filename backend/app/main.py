@@ -128,6 +128,7 @@ def overview():
     stage_counts = {st: int(sum(st in a for a in alerts.stages)) for st in STAGES}
     return {
         "source": s.source, "explainer": explainer_name(), "took_s": s.took_s,
+        "data_sources": _data_sources(s),
         "period": {"start": s.data.start.isoformat(), "end": s.data.end.isoformat()},
         "kpis": {
             "employees": len(s.data.employees),
@@ -272,6 +273,44 @@ def _lock_reasons(s, user_id: str) -> dict:
     risk = s.at_risk.set_index("user_id")
     at_risk = risk.loc[user_id].to_dict() if user_id in risk.index else {}
     return locks.reasons(top.severity if top is not None else None, top.kind if top is not None else None, at_risk)
+
+
+def _data_sources(s) -> list[dict]:
+    from app import bank_data
+
+    real = "source" in s.data.customers and (s.data.customers.source == "kaggle").any()
+    out = [{"what": "Customers and their transactions",
+            "kind": "real" if real else "simulated",
+            "detail": (f"{int((s.data.customers.source == 'kaggle').sum()):,} real customers of an Indian bank, "
+                       f"from {bank_data.SOURCE}") if real else "Made-up customers"},
+           {"what": "Staff, logins and file activity", "kind": "simulated",
+            "detail": "No public dataset has real bank staff logs, so staff activity and the planted attacks are simulated"}]
+    return out
+
+
+@app.get("/employees/{user_id}/customers", dependencies=[Depends(auth.staff_only)])
+def employee_customers(user_id: str):
+    """The customers this person serves, with real details when the Kaggle data is loaded."""
+    s = pipeline.get()
+    if user_id not in set(s.data.employees.user_id):
+        raise HTTPException(404, "employee not found")
+    rel = s.data.relationships[s.data.relationships.user_id == user_id].drop_duplicates("customer_id")
+    cust = s.data.customers.set_index("customer_id")
+    ev = s.data.events
+    opened = ev[(ev.user_id == user_id) & ev.customer_id.notna()].groupby("customer_id").size()
+    rows = []
+    for r in rel.itertuples():
+        c = cust.loc[r.customer_id].to_dict() if r.customer_id in cust.index else {}
+        rows.append({"customer_id": r.customer_id, "relationship": r.reason, "name": store.customer_name(r.customer_id, c.get("gender") if isinstance(c.get("gender"), str) else None),
+                     "city": c.get("city") or c.get("branch"), "gender": c.get("gender"), "age": c.get("age_2016"),
+                     "balance_inr": c.get("balance_inr"), "transactions": c.get("transactions"),
+                     "total_inr": c.get("total_inr"), "last_txn": c.get("last_txn"),
+                     "source": c.get("source", "simulated"), "times_opened": int(opened.get(r.customer_id, 0))})
+    rows.sort(key=lambda x: (-x["times_opened"], x["customer_id"]))
+    # Files opened that are NOT this person's customers: the need-to-know breaches, shown separately.
+    outside = opened[~opened.index.isin(set(rel.customer_id))]
+    return {"total": len(rows), "items": _records(pd.DataFrame(rows)) if rows else [],
+            "opened_outside_portfolio": int(outside.sum()), "customers_outside_portfolio": int(len(outside))}
 
 
 @app.get("/employees/{user_id}/lock-reasons", dependencies=[Depends(auth.staff_only)])
